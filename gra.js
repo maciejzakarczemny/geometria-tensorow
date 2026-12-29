@@ -293,6 +293,18 @@ function restored(raw,data){
    const d=a.deep,u=a.exp,y=a.mind,bk=a.study2;
    const n=(x,l,h,f=l)=>clamp(Math.trunc(finite(x,f)),l,h),ub=(x,k=24)=>(x>>>0)&((1<<k)-1);
    const v=s.sky;
+   if(mask===7&&[1,2,5,6].includes(a.mode)){
+    const size=3+v.extra.length,all=(1<<size)-1;
+    v.lost=Math.min(v.lost,size-1);
+    // Migrate old saves once. They recorded just the most recent puncture.
+    v.popped=v.hit?Number.isInteger(a.popped)?a.popped&all:v.mended?0:1<<v.lost:0;
+    if(v.mended)v.popped&=~(1<<v.lost);
+    const left=(all^v.popped).toString(2).replaceAll('0','').length;
+    if(left<2||left===2&&(v.mended||!(v.popped&(1<<v.lost))))v.popped=0;
+    v.hitPass=n(a.hitPass,-1,3);v.sink=clamp(finite(a.sink),0,24);
+    if(Number.isFinite(a.clock))v.clock=clamp(a.clock,0,1e10);
+    v.lift=clamp(finite(a.lift),-169,175)
+   }
    if(d&&s.pickaxe)v.deep={p:n(d.p,0,127420),x:n(d.x,40,a.mode===7&&d.e?10000:1160,600),w:ub(d.w,12),t:n(d.t,0,1e9),h:n(d.h,0,100,100),g:n(d.g,0,2000),a:n(d.a,0,25,s.chapter),e:!!d.e};
    if(bk)v.study2={s:n(bk.s,0,2**36-1),a:n(bk.a,0,2**36-1),b:n(bk.b,0,2**36-1),n:n(bk.n,0,35),d:ub(bk.d,12)};
    if(u&&v.found)v.exp={arrival:n(u.arrival,0,24),lines:typeof u.lines==='string'&&/^[0-9a-z]{120}$/.test(u.lines)?u.lines:'',mirror:ub(u.mirror),book:typeof u.book==='string'&&/^[0-9a-z]{168}$/.test(u.book)?u.book:'',z:clamp(finite(u.z),0,1e10),t:clamp(finite(u.t),0,1e10),b:ub(u.b,4),i:n(u.i,0,23),m:ub(u.m),l:ub(u.l),r:ub(u.r),k:ub(u.k),j:ub(u.j),x:n(u.x,0,9000,145),cp:n(u.cp,0,3),seed:n(u.seed,0,511,273),p:n(u.p,0,2),g:ub(u.g,9),f:n(u.f,0,3000000),v:n(u.v,-999999999,999999999),y:n(u.y,90,595,337),d:n(u.d,0,36000000),a:!!u.a};
@@ -901,7 +913,7 @@ function drawGate(g){
  }
  const yy=-arch+40+Math.sin(elapsed*2+g.i)*3;
  star(0,yy,active?8:11,active?'#f1ffbb':'#d4f4fa');
- if(g.current&&Math.abs(player.x-g.x)<C.REACH){
+ if(!player.excavating&&g.current&&Math.abs(player.x-g.x)<C.REACH){
   const caption=g.slide.kind==='letter'?tr('Otwórz list'):g.slide.kind==='quiz'?tr('Zadanie'):tr('Otwórz');
   ctx.font='600 15px system-ui';
   const w=Math.ceil(ctx.measureText(caption).width)+55;
@@ -1672,7 +1684,7 @@ function draw(c,L,p,s,slides,cam,sec,hidePlayer=false,scarsLayer=null){
  const feet=p.y+p.h;
  const platform=platforms.find(b=>p.x>=b.x-8&&p.x<=b.x+b.w+8&&feet<=b.y+2);
  const shadowY=platform?platform.y:pitAt(p.x)?null:G;
- if(shadowY!==null&&feet<=shadowY+3){
+ if(!p.excavating&&shadowY!==null&&feet<=shadowY+3){
   const distance=clamp(shadowY-feet,0,180),scale=1-distance/285;
   c.globalAlpha=.63*scale;oval(p.x,shadowY-1,(s.avatar==='wafer'?30:54)*scale,5*scale,'#191a29be');c.globalAlpha=1;
  }
@@ -1682,7 +1694,7 @@ function draw(c,L,p,s,slides,cam,sec,hidePlayer=false,scarsLayer=null){
   const red=ctx.createRadialGradient(p.x,feet-55,2,p.x,feet-55,98);red.addColorStop(0,'#ffb084ef');red.addColorStop(.58,'#fc332e86');red.addColorStop(1,'#ff000000');
   oval(p.x,feet-55,98,98,red);
  }
- if(!hidePlayer&&!p.timeLens)characterArt.draw(c,s.avatar,p.x,p.y+p.h,{height:heights[s.avatar],facing:p.facing,phase:p.walk*(s.avatar==='wafer'?1.81:1.55),run:Math.min(1,Math.abs(p.vx)/320),airborne:!p.grounded,vy:p.vy/60});
+ if(!hidePlayer&&!p.timeLens&&!p.excavating)characterArt.draw(c,s.avatar,p.x,p.y+p.h,{height:heights[s.avatar],facing:p.facing,phase:p.walk*(s.avatar==='wafer'?1.81:1.55),run:Math.min(1,Math.abs(p.vx)/320),airborne:!p.grounded,vy:p.vy/60});
  c.restore();drawEffects();
  c.restore();
  updateFlight(s);
@@ -3249,7 +3261,7 @@ function tryPickup(){
   scrollBack();$('slideImg').addEventListener('load',scrollBack,{once:true})
  }else if(q?.back?.atlas)pitIndex();
  else if(s.shaft){resumeMine();save(true)}
- else showToast(nearVein()?ml('Kilof zdobyty. Naciśnij ↓, aby kopać.','Pickaxe collected. Press ↓ to dig.'):ml('Kilof zdobyty. Szukaj wejścia do kopalni.','Pickaxe collected. Look for a mine entrance.'),1950);
+ else showToast(ml('Kilof zdobyty','Pickaxe collected'),1250);
  return true
 }
 function toolWalk(){
@@ -3289,6 +3301,7 @@ function toolOnTrail(){
 function toolBadge(){
  const c=$('toolBadge'),g=c.getContext('2d');
  c.hidden=!s.pickaxe;c.title=ml('Kilof','Pickaxe');c.setAttribute('aria-label',c.title);
+ if(s.pickaxe&&!mine){c.title=ml('Kop do jądra Ziemi · J','Dig to Earth’s core · J');c.setAttribute('aria-label',c.title)}
  if(s.pickaxe&&pitArt[3].naturalWidth){
   g.clearRect(0,0,76,76);g.save();g.translate(38,40);g.rotate(.66);g.drawImage(pitArt[3],...rockSlices[3],-27,-31,54,62);g.restore()
  }
@@ -3298,7 +3311,7 @@ function nearVein(){
  const k=Math.round((p.x-C.START)/C.GAP);
  if(k<0||k>=L.count)return null;
  const n=L.chapter.slides[k],dx=p.x-C.gateX(k);
- return shafts[n]&&n<=s.frontier&&dx>=-260&&dx<=170?{id:n,x:C.gateX(k)-91}:null
+ return shafts[n]&&n<=s.frontier&&dx>=-224&&dx<=85?{id:n,x:C.gateX(k)-91}:null
 }
 function hookShafts(){
  $('pitAtlas').onclick=()=>mine?pitRoute():pitIndex();
@@ -3321,11 +3334,11 @@ function updatePitUI(force=false){if(Sky.active())return;
  const m=mine,h=nearVein(),j=m?m.room:-1;
  const key=[lang,s.chapter,s.frontier,s.pickaxe,h?.id,m?.id,j,m?.floor,m?.phase,m?pitScore(m.id):0,m?pitSolved(m.id):false].join('/');
  if(!force&&key===pitStateKey)return;
- pitStateKey=key;toolBadge();
+ pitStateKey=key;Deck.invalidate();toolBadge();
  document.body.classList.toggle('below',!!m);
  const phase=m?.phase,station=m&&m.floor>=0&&m.floor%4===0,act=!!(m&&phase==='play'&&m.floor>=0),read=needsReading(m);
  $('pitAtlas').textContent=m?ml('Plan szybu','Shaft map'):ml('Kopalnie','Mines')+'  '+pitCount()+'/15';
- $('pitDown').hidden=m?(!act||read||m.floor===12):(!h&&s.pickaxe);
+ $('pitDown').hidden=m?(!act||read||m.floor===12):(!h||!s.pickaxe);
  $('pitTouch').hidden=$('pitDown').hidden||!s.pickaxe;
  $('pitDown').disabled=$('pitTouch').disabled=!!m&&(!act||read);
  $('pitRead').hidden=!m||!station||!act;
@@ -3363,7 +3376,7 @@ function updatePitUI(force=false){if(Sky.active())return;
  }else{
   $('mapBtn').title=ml('Mapa wykładów','Lecture map');
   $('mapBtn').setAttribute('aria-label',$('mapBtn').title);
-  $('stage').setAttribute('aria-label',ml('Plansza. Strzałki: ruch, spacja: skok, E: otwórz bramę. ','Level. Arrows: move, space: jump, E: open the gate. ')+(s.pickaxe?ml('↓ kopie przy wejściu do kopalni.','Press ↓ to dig at a mine entrance.'):ml('Podejdź do kilofa przed pierwszą bramą.','Walk to the pickaxe before the first gate.')))
+  $('stage').setAttribute('aria-label',ml('Plansza. Strzałki: ruch, spacja: skok, E: otwórz bramę. ','Level. Arrows: move, space: jump, E: open the gate. ')+(s.pickaxe?ml('J rozpoczyna lub przerywa kopanie do jądra Ziemi. Przy szybie ↓ prowadzi do kopalni.','Use J to start or stop digging to Earth’s core. Press ↓ at a shaft to enter a mine.'):ml('Podejdź do kilofa przed pierwszą bramą.','Walk to the pickaxe before the first gate.')))
  }
 }
 function nextSign(m){
@@ -3399,6 +3412,7 @@ function shaftCheckpoint(m){
  return mark
 }
 function startMine(id,ret=null){
+ Sky.stopDig();
  if(!Object.hasOwn(shafts,id)||mine)return;
  if(!s.pickaxe){
   if(ret!=null)findTool({gate:ret});else if(modal==='menu')findTool({atlas:true});else pickHint();
@@ -3446,7 +3460,7 @@ function pitClick(e){
    if(p.x>365||!p.grounded)findTool();
    keys={};autoWalk=true;canvas.focus({preventScroll:true});return true
   }
-  if(s.pickaxe&&h&&Math.abs(h.x-cam-x)<78&&y>430){startMine(h.id);return true}
+  if(s.pickaxe&&Sky.digState()==='ready'&&h&&Math.abs(h.x-cam-x)<105&&y>544&&y<636){startMine(h.id);return true}
   return false
  }
  const m=mine;
@@ -3470,8 +3484,9 @@ function descend(){
  if(!s.pickaxe){pickHint();return}
  const m=mine;
  if(!m){
+  if(Sky.digState()==='air'){showToast(ml('Stań na ziemi przy szybie.','Stand on the ground by the shaft.'));return}
   const h=nearVein();if(h)startMine(h.id);
-  else showToast(ml('Szukaj wejścia przy bramie lub wybierz „Kopalnie”.','Look for an entrance by a gate or select Mines.'));
+  else showToast(ml('Tu nie ma szybu. Naciśnij J, aby kopać do jądra Ziemi.','No mine here. Press J to dig to Earth’s core.'),2600);
   return
  }
  if(m.phase!=='play'||m.floor<0)return;
@@ -3709,12 +3724,13 @@ function pill(x,y,str,lit=false,fs=22){
 function drawMarker(){
  toolOnTrail();if(!s.pickaxe)return;
  const h=nearVein();if(!h)return;
- const x=h.x-cam,y=583;
+ const x=h.x-cam,y=589;
  ctx.save();
- glow(x,y,77,'#ffc45069');ctx.fillStyle='#281710f5';ctx.beginPath();ctx.roundRect(x-61,y-29,122,56,12);ctx.fill();ctx.strokeStyle='#fcce78';ctx.lineWidth=2;ctx.stroke();
- ctx.translate(x-20,y);ctx.rotate(.55+.16*Math.sin(s.elapsed*3));prop(3,-21,-23,41,46);
+ glow(x,y,77,'#ffc45069');ctx.fillStyle='#281710f5';ctx.beginPath();ctx.roundRect(x-100,y-30,200,60,12);ctx.fill();ctx.strokeStyle='#fcce78';ctx.lineWidth=2;ctx.stroke();
+ ctx.fillStyle='#ffdf9e';ctx.font='700 27px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.fillText(ml('Kopalnia','Mine'),x+17,y+1,136);
  ctx.restore();ctx.save();ctx.strokeStyle='#ffdc95';ctx.lineCap='round';ctx.lineWidth=4;
- ctx.translate(x+25,y+Math.sin(s.elapsed*4)*2);ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(0,11);ctx.moveTo(-11,1);ctx.lineTo(0,13);ctx.lineTo(11,1);ctx.stroke();ctx.restore()
+ ctx.translate(x-70,y+Math.sin(s.elapsed*4)*2);ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(0,11);ctx.moveTo(-11,1);ctx.lineTo(0,13);ctx.lineTo(11,1);ctx.stroke();ctx.restore()
 }
 // Joint positions are expressed in the facing direction of the avatar.
 function miningArm(h,lean,squat,wx,wy){
@@ -5339,7 +5355,7 @@ function constellation(v,t){
  xy.forEach(([xx,yy],j)=>starDot(xx,yy,4.35-o.stars[j][2]*.49,mask&(1<<j)?'#ffcd62':'#fff'));
  c.restore()
 }
-let snapshot=null,drift=0,vel=0,tilt=0,phase=0,catchAt=-99,landingAt=0,warp='',dropAge=0,altitudeOffset=0,vy=0;
+let snapshot=null,drift=0,vel=0,tilt=0,phase=0,catchAt=-99,landingAt=0,warp='',dropAge=0,altitudeOffset=0;
 function earthFrame(){
  if(!snapshot)snapshot=document.createElement('canvas');
  snapshot.width=1200;snapshot.height=675;
@@ -5432,7 +5448,7 @@ function skyPaint(v){
   c.save();alpha(k);
   c.drawImage(snapshot,0,206*(1-k));c.restore()
  }
- rider(v,t,phase);burstFoil(v);cloudBand(t,v.x,true)
+ rider(v,t,phase);burstFoil(v);cloudBand(t,v.x,true);wingWarning(v)
 }
 function transition(v){
  let f=landingAt;
@@ -5806,20 +5822,22 @@ function eventPlan(v){
  return {flags,twister:r(4)<.24,hurricane:r(5)<.31,rocket:!(flags&4)&&r(6)<.47,
   distant:r(7)<.043?1:r(7)<.118?2:0,side:r(8)>.5?1:-1}
 }
-const fallen=v=>v.hit>0&&!v.mended;
+const fallen=v=>v.hit>0&&!v.mended&&totalBag(v)<3;
 const lossDuration=24;
 let safeUntil=0;
-const sinceHit=v=>(v.t-v.hit)/speedOf(v),sinceMend=v=>(v.t-v.mended)/speedOf(v);
+const sinceHit=v=>(v.sink||0)+(v.t-v.hit)/speedOf(v),sinceMend=v=>(v.t-v.mended)/speedOf(v);
+const lossFraction=v=>sat((sinceHit(v)-(v.mended?sinceMend(v):0))/lossDuration);
 function balloonTime(v){
- if(!(v.hit>0))return v.t;
- const dropTime=v.mended||v.t,u=sat((dropTime-v.hit)/speedOf(v)/lossDuration);
+ if(!fallen(v)&&!v.mended)return v.t;
+ const u=lossFraction(v);
  const low=v.hit*(1-Math.pow(u,1.55));
  return v.mended?mix(low,v.t,ease(0,7,sinceMend(v))):low
 }
 function fixBalloon(){
  const v=dataSky();
  if(!fallen(v)||warp||dropAge||v.mode!==1)return;
- v.mended=v.t||.001;keys={};sound('correct');sync(true);save(true);
+ v.popped&=~(1<<v.lost);v.mended=v.t||.001;safeUntil=v.t+2*speedOf(v);
+ keys={};sound('correct');sync(true);save(true);
  showToast(ml('Zapasowy balon napełnia się. Lot trwa dalej.','The spare balloon is inflating. You are climbing again.'),2450)
 }
 
@@ -5852,11 +5870,11 @@ function rig(v,t){
  let x=mix(p.x-cam,v.x,z),y=mix(p.y+p.h,449+altitudeOffset+Math.sin(phase*1.52)*6,z);
  if(fallen(v)){
   const u=(sinceHit(v))/lossDuration;
-  y=mix(y,537,ease(0,.84,u))+.64*Math.sin(phase*2);
+  y=mix(y,Math.max(y,537),ease(0,.84,u))+.64*Math.sin(phase*2);
   if(u>.84){const f=ease(.84,1,u);x=mix(x,p.x-cam,f);y=mix(y,p.y+p.h,f)}
  }else if(v.mended&&sinceMend(v)<3){
-  const u=((v.mended-v.hit)/speedOf(v))/lossDuration,f=ease(0,3,sinceMend(v));
-  y=mix(mix(y,537,ease(0,.84,u)),y,f);x=mix(mix(x,p.x-cam,ease(.84,1,u)),x,f)
+  const u=lossFraction(v),f=ease(0,3,sinceMend(v));
+  y=mix(mix(y,Math.max(y,537),ease(0,.84,u)),y,f);x=mix(mix(x,p.x-cam,ease(.84,1,u)),x,f)
  }
  if(dropAge){
   const f=ease(6.7,8.2,dropAge);
@@ -5867,13 +5885,14 @@ function rig(v,t){
  const pos=a==='wafer'?[17,-.41*h]:a==='ant'?[4,-.54*h]:[-4,-.57*h];
  const facing=Math.abs(vel)>19?Math.sign(vel):p.facing||1,attach=pos[0]*facing;
  const spread=ease(0,.77,flightSeconds(v)),offY=dropAge*169,hang=[];
- const count=totalBag(v),pair=v.hit>0&&count===3?ease(0,1.22,sinceHit(v))*(v.mended?1-ease(0,1.14,sinceMend(v)):1):0;
+ const count=collectedBag(v),pair=v.hit>0&&count===3?ease(0,1.22,sinceHit(v))*(v.mended?1-ease(0,1.14,sinceMend(v)):1):0;
  const layout=balloonRows[count]||[[0,-79,113,.96],[2,79,113,.96],[1,0,160,1.07]];
  // Draw the strings in slightly as the cluster approaches the upper edge.
  const reel=count>3?1-.19*(1-ease(341,418,y)):1;
  for(const [id,offset,rise,k] of layout){
   const j=offset/79;
-  const repaired=id===v.lost&&v.hit>0;
+  if(v.popped&(1<<id))continue;
+  const repaired=id===v.lost&&v.mended>0;
   const eta=repaired?(v.mended?ease(0,.94,sinceMend(v)):0):1;
   const dx=mix(offset,repaired?0:(id<v.lost?(v.lost===2&&id===1?47:-47):(v.lost===0&&id===1?-47:47)),pair);
   const bx=mix(attach,(dx+Math.sin(phase*1.6+j)*4+drift+offY*.15*j)*spread,eta);
@@ -5886,9 +5905,9 @@ function rig(v,t){
   const py=y+pos[1]+bx*Math.sin(swing)+(by-pos[1])*Math.cos(swing);
   hang.push({id,bx,by,w,theta,nx,ny,px,py,angle:theta+swing})
  }
- // At takeoff the camera may still be at the edge of a platform.
+ // Keep the entire bundle visible at takeoff and during steep climbs.
  // Account for the rotated silhouette before the camera centres on the rider.
- if(count>3&&z<1&&!dropAge){
+ if(!dropAge&&(z<1||altitudeOffset<0)){
   const y0=y+pos[1],rim=12;
   let scale=1,shift=0;
   for(const b of hang){
@@ -5970,46 +5989,94 @@ function passAt(v,t){
   const k=107+j*9,u=t-(starts[j]+chance(v,k)*2.1);
   if(u<0||u>dur[j])continue;
   const id=flyers[j],dir=chance(v,k+1)>.5?1:-1;
-  const near=chance(v,1190)<.29&&Math.floor(chance(v,1204)*4)===j;
+  // A near pass is uncommon. Schedule it by elapsed seconds and the initial
+  // bundle so a puncture cannot teleport the next bird or reroll a pass.
+  const size=collectedBag(v),available=pace[size]>6?1:pace[size]>2?2:4;
+  const first=Math.floor(chance(v,1204)*available);
+  const near=chance(v,1190)<.32&&(first===j||j===available-1&&first<j&&chance(v,1205)<.13);
   if(!near&&chance(v,k+6)<.23)return;
   const span=[137,145,42,148,40][id];
   const f=u/dur[j],px=dir>0?-58+(W+span+130)*f:W+58-(W+span+130)*f;
   const depth=near?1:chance(v,k+5)>.54?0:2;
-  const yMid=depth===0?56:depth===2?363+50*chance(v,k+4):182+40*chance(v,k+4);
+  const high=chance(v,k+8)<.5,top=size===3?151:size<=7?181:211;
+  const yMid=depth===0?56:depth===2?363+50*chance(v,k+4):
+   449-.82*C.bodies[s.avatar].h-(high?top:105)+14*(chance(v,k+4)-.5);
   const wig=id===4?9:16;
   const py=yMid+(f-.5)*(depth===1?61:31)+wig*Math.sin(8.15*f+chance(v,k+3)*5.5)+(id===4?8*Math.sin(5.1*u):0);
   const pitch=.047*Math.cos(8.15*f+chance(v,k+3)*5.5)+.028;
-  return {id,j,px,py,dir,span,u,pitch,near,depth}
+  return {id,j,px,py,dir,span,u,pitch,near,depth,high}
  }
+}
+// Even at maximum pace a pass takes at least five real seconds.
+const wingRate=v=>Math.min(1.42,pace[collectedBag(v)]||1);
+const wingNow=v=>wingRate(v)*flightSeconds(v);
+function canPierce(v,b,lead=0){
+ return !!b?.near&&b.j!==v.hitPass&&!fallen(v)&&!observing()&&!v.city&&!warp&&!dropAge&&v.t+lead*speedOf(v)>=safeUntil
+}
+function puncture(v,a,j){
+ if(v.hitPass===j||fallen(v)||v.popped&(1<<a.id))return;
+ v.popped|=1<<a.id;
+ v.hit=v.t;v.sink=0;v.hitPass=j;v.lost=a.id;v.sx=a.px;v.sy=a.py;v.mended=0;
+ safeUntil=v.t+2*speedOf(v);
+ sound('fall');sync(true);save(true);
+ showToast(fallen(v)?ml('Zostały dwa balony. Naciśnij B w ciągu 24 s, aby napełnić zapasowy.','Two balloons left. Press B within 24 s to inflate the spare.'):
+  ml('Balon pękł. Nadal się wznosisz, ale wolniej.','Balloon popped. You’re still climbing at a slower pace.'),fallen(v)?4100:2500)
 }
 function checkWing(v,dt){
- if(v.hit>0||v.t>68||speedOf(v)>2||dt>.165||observing()||warp||dropAge||safeUntil>v.t)return;
- const craft=rig(v,v.t);
- for(let m=0;m<3;m++){
-  const flyer=passAt(v,v.t-dt*m*.39*speedOf(v));
-  if(!flyer||!flyer.near)continue;
-  for(const a of craft.hang){
-   const dx=flyer.px-a.px,dy=flyer.py-a.py;
-   const ex=(dx*Math.cos(a.angle)+dy*Math.sin(a.angle))/(a.w*.445);
-   const ey=(dy*Math.cos(a.angle)-dx*Math.sin(a.angle))/(a.w*.544);
-   if(ex*ex+ey*ey>1)continue;
-   v.hit=v.t;v.lost=a.id;v.sx=a.px;v.sy=a.py;v.mended=0;
-   sound('fall');sync(true);save(true);
-   showToast(ml('Balon pękł. Naciśnij B, aby napełnić zapasowy.','Balloon punctured. Press B to inflate your spare.'),4100);
-   return
-  }
+ if(v.t>120||dt>.165)return;
+ const t=wingNow(v),flyer=passAt(v,t);
+ if(!canPierce(v,flyer))return;
+ const craft=rig(v,balloonTime(v));
+ for(const a of craft.hang){
+  if(a.w<1)continue;
+  const dx=flyer.px-a.px,dy=flyer.py-a.py;
+  const ex=(dx*Math.cos(a.angle)+dy*Math.sin(a.angle))/(a.w*.445);
+  const ey=(dy*Math.cos(a.angle)-dx*Math.sin(a.angle))/(a.w*.544);
+  if(ex*ex+ey*ey<=1){puncture(v,a,flyer.j);return}
  }
 }
+// The same approach vector drives the sign in the air and the highlighted control.
+function recommendedDodge(v){
+ if(v.mode!==1||v.t>120||dropAge||warp||v.city||v.holdMoon||fallen(v))return '';
+ const b=passAt(v,wingNow(v));
+ if(!canPierce(v,b,1.2)||(b.px-v.x)*b.dir>218)return '';
+ return b.high?'down':'jump'
+}
+function wingWarning(v){
+ if(v.t>120||dropAge||warp||v.city||fallen(v))return;
+ const b=passAt(v,wingNow(v));
+ // Show the warning before protection from a resumed game expires.
+ if(!canPierce(v,b,1.2)||(b.px-v.x)*b.dir>232)return;
+ const x=clamp(b.px,21,W-21),y=b.py;
+ c.save();
+ c.lineCap=c.lineJoin='round';
+ c.beginPath();c.arc(x,y,11+1.6*Math.cos(phase*6),0,tau);
+ c.strokeStyle='#572230';c.lineWidth=5;c.stroke();
+ c.strokeStyle='#ffda65';c.lineWidth=2.7;c.stroke();
+ if((v.x-b.px)*b.dir>200){
+  const k=clamp(745/Math.max(1,canvas.clientWidth),1,1.8);
+  c.translate(clamp(x+42*b.dir*k,43*k,W-43*k),y+43*k);c.scale(k,k);
+  c.beginPath();c.moveTo(-20,-20);c.lineTo(20,-20);
+  c.arc(20,0,20,-pi/2,pi/2);c.lineTo(-20,20);c.arc(-20,0,20,pi/2,1.5*pi);
+  c.fillStyle='#37202df5';c.fill();c.strokeStyle='#ffdc87';c.lineWidth=2.5;c.stroke();
+  c.beginPath();c.moveTo(-18,-11);c.lineTo(-18,1);c.lineWidth=5;c.stroke();
+  dot(-18,10,3,'#ffdc87');
+  c.translate(13,0);if(b.high)c.rotate(pi);
+  c.strokeStyle='#fff5d8';c.lineWidth=4;
+  c.beginPath();c.moveTo(0,11);c.lineTo(0,-11);c.moveTo(-10,-1);c.lineTo(0,-11);c.lineTo(10,-1);c.stroke()
+ }
+ c.restore()
+}
 function wildlife(v){
- const t=v.t;if(t>84||warp||dropAge)return;
- const bird=passAt(v,t);
+ const t=v.t;if(t>120||warp||dropAge)return;
+ const bird=passAt(v,wingNow(v));
  if(bird){
   let {id,px,py,dir,span,u,pitch}=bird;
-  if(v.hit>0&&u>=t-v.hit){
-   const f=sat((t-v.hit)/1.44);
+  if(v.hit>0&&bird.j===v.hitPass){
+   const f=sat(sinceHit(v)/1.44);
    py-=(55+span*.43)*ease(0,1,f);pitch-=.35*Math.sin(pi*f)
   }
-  animal(id,px,py,dir,span,u/speedOf(v),pitch)
+  animal(id,px,py,dir,span,u/wingRate(v),pitch)
  }
  if(t>7&&t<43){
   const stride=10.4;const k=Math.floor((t-7)/stride),a=(t-7)%stride;
@@ -6465,9 +6532,10 @@ function figureLayout(t){
 }
 
 const pace=[0,0,0,1,4/3,5/3,2,3,4,5,6,8,10];
-const totalBag=v=>bits(v.bag)+(v.extra?.length||0);
+const collectedBag=v=>bits(v.bag)+(v.extra?.length||0);
+const totalBag=v=>collectedBag(v)-bits(v.popped);
 const speedOf=v=>pace[clamp(totalBag(v),3,12)]||1;
-const flightSeconds=v=>Number.isFinite(v.clock)?v.clock:v.t/speedOf(v);
+const flightSeconds=v=>Number.isFinite(v.clock)?v.clock:v.t/(pace[collectedBag(v)]||1);
 const timeToMoon=v=>Math.max(0,Math.ceil((3600-v.t)/speedOf(v)));
 const flightSlots=[0,1,2,3,5,7,9,11,13,15,17,19];
 const minutesLabel=seconds=>Math.floor(seconds/60)+' min'+(seconds%60?' '+seconds%60+' s':'');
@@ -7224,7 +7292,7 @@ let townGround=null,walker=null,townCamera=0,townAcc=0;
 /* The solar clock is painted behind the avatar in the existing world.
    Time travel is a visual transition: the original player and checkpoint stay put. */
 const timeMachine=(()=>{
- const homeX=150,axis=227,dating=1755,year=new Date().getFullYear();
+ const homeX=C.gateX(2)+166,axis=227,dating=1755,year=new Date().getFullYear();
  const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
  const gears=new Map(),dials=new Map(),lettering=new Map();
  let trip=null;
@@ -7386,17 +7454,22 @@ const timeMachine=(()=>{
   g.restore()
  }
  function groundMachine(g,level,actor,cam,sec){
-  if(level!==L||active()||mine||s.shaft||seek||cam>homeX+103)return;
-  clock(g,homeX,C.GROUND,sec,1,false,Math.abs(actor.x-homeX)<152)
+  if(level!==L||active()||mine||s.shaft||seek||cam>homeX+103||cam+W<homeX-103)return;
+  clock(g,homeX,C.GROUND,sec,1,false,!actor.excavating&&Math.abs(actor.x-homeX)<152)
  }
+ function atClock(){
+  return !active()&&!mine&&!s.shaft&&!seek&&!dig&&Math.abs(p.x-homeX)<152
+ }
+ function shown(){return homeX-cam>=96&&homeX-cam<=W-96}
  function padPosition(){
-  return cam<homeX-75?homeX-cam:clamp(p.x-cam+(p.x-cam>850?-114:115),113,W-115)
+  return shown()?homeX-cam:clamp(p.x-cam+(p.x-cam>850?-114:115),113,W-115)
  }
  function enter(reverse=false){
   if(trip||modal!=='none'||!cityReady())return;
+  dig=null;
   const v=dataSky();
   const tx=padPosition(),cx=p.x-cam;
-  trip={t:0,back:reverse,duration:reduce?.55:2.63,tx,cx,feet:p.y+p.h,shown:cam<homeX-75,
+  trip={t:0,back:reverse,duration:reduce?.55:2.63,tx,cx,feet:p.y+p.h,shown:shown(),
    face:Math.sign(tx-cx)||1,scene:document.createElement('canvas')};
   trip.scene.width=W;trip.scene.height=H;
   A.draw(trip.scene.getContext('2d'),L,{...p,timeLens:true},s,slides,cam,s.elapsed,false,drawScars);
@@ -7479,7 +7552,7 @@ const timeMachine=(()=>{
   if(v.mode===3&&y>C.GROUND-248&&y<C.GROUND+6&&[92,townGround.end-105].some(u=>Math.abs(x+townCamera-u)<59)){enter(true);return true}
   return false
  }
- return {get running(){return !!trip},advance,display,enter,hit,clock,groundMachine,clear(){trip=null}}
+ return {get running(){return !!trip},advance,display,enter,hit,clock,groundMachine,atClock,clear(){trip=null}}
 })();
 A.timepiece=timeMachine.groundMachine;
 /* Tagus waterfront. Camera-space water, a middle-distance fleet and world-space
@@ -7856,7 +7929,7 @@ function nearCity(){
  return i>=0&&i<7&&Math.abs(walker.x-C.gateX(i))<151?i:-1
 }
 function cityReady(){
- const v=dataSky();return !mine&&!s.shaft&&!seek&&!warp&&!dropAge&&!fallen(v)&&!v.movie&&(v.mode===0||v.mode===3||v.mode===1&&(v.t<=80||!!v.city))
+ const v=dataSky();return !dig&&!mine&&!s.shaft&&!seek&&!warp&&!dropAge&&!fallen(v)&&!v.movie&&(v.mode===0||v.mode===3||v.mode===1&&(v.t<=80||!!v.city))
 }
 function newHarbour(fly){
  const v=dataSky();v.city={t:0,x:221,fly};v.seenHarbour=true;v.harbourTried=true;
@@ -8617,10 +8690,10 @@ function modelExperiment(id){
 
 function traffic(v,t){
  const air=A.getAir();if(!air?.naturalWidth)return;
- const k=air.naturalWidth/1254,real=t/speedOf(v),shift=Math.sin(travel()/1140)*65;
+ const k=air.naturalWidth/1254,real=flightSeconds(v),shift=Math.sin(travel()/1140)*65;
  const jets=[{kind:1,begin:7+chance(v,266)*4,length:14,odds:.44,flag:201,side:1},{kind:0,begin:39+chance(v,266)*5,length:17,odds:.76,flag:197,side:-1}];
  for(const a of jets){
-  const u=(real-a.begin/Math.min(3,speedOf(v)))/a.length;
+  const u=(real-a.begin/Math.min(3,pace[collectedBag(v)]||1))/a.length;
   if(u<0||u>1||chance(v,a.flag)>a.odds||t>90||a.kind&&t>37)continue;
   const sign=chance(v,2201+a.kind)>.5?a.side:-a.side;
   const x=mix(-203,1403,sign>0?u:1-u)+shift;
@@ -9977,10 +10050,10 @@ const Through=(()=>{
    titleBox(ml('Chłodzenie osłony','Cooling the shield')+'  ·  '+Math.ceil(stun)+' s',after()?174:595,true);
   }else if(locked&&ghost(d)){
    const word=stop.gate===6?ml('Środek Ziemi','Earth’s centre'):ml('Brama ','Gate ')+(stop.gate+1)+' / 12';
-   titleBox(word+'   ·   '+ml('E   Otwórz zadanie','E   Open exercise'),after()?178:548,true)
+   titleBox(word+'   ·   '+(narrow?ml('Otwórz zadanie','Open exercise'):ml('E   Otwórz zadanie','E   Open exercise')),after()?178:548,true)
   }else if(locked&&stop.gate<0){
    if(!working&&!queue){
-    titleBox(d.p===0?ml('Przebij warstwę kilofem','Break through with the pickaxe'):ml('E   ·   Przebij warstwę kilofem','E   ·   Break through the rock'),after()?173:545,true,
+    titleBox((d.p===0||narrow)?ml('Przebij warstwę kilofem','Break through with the pickaxe'):ml('E   ·   Przebij warstwę kilofem','E   ·   Break through the rock'),after()?173:545,true,
       d.p===0?ml('Dotknij skały lub naciśnij E','Tap the rock or press E'):'')
    }else if(working){
     const y=after()?193:495;
@@ -12939,10 +13012,10 @@ function installFar(){
  $('libraryBtn').after(farGround);
  bar.insertBefore(farEnter,land);
  bar.append(farDo,farGate,farLesson,farHint,farExit);
- $('toolBadge').style.cursor='pointer';$('toolBadge').addEventListener('click',()=>{if(modal==='none'&&!active())diveBrief()})
+ $('toolBadge').style.cursor='pointer';$('toolBadge').addEventListener('click',()=>{if(modal==='none'&&!active()&&!mine)groundDig()})
 }
 function resetFar(v){
- farLast='';
+ dig=null;farLast='';
  if(v.mode===4)Through.reset(v);
  if(v.mode===5)Voyage.reset(v);
  if(v.mode===6)Surface.reset(v);
@@ -12993,12 +13066,14 @@ function diveBrief(){
  const el=skyMenu(ml('Przez jądro Ziemi','Through Earth’s core'),ml('PRZEKRÓJ ZIEMI','EARTH IN CROSS SECTION'),'skyPaper');
  const how=item('ol','','skyHelp');
  const intro=ml([
+  'Zbierz kilof i stań na ziemi w dowolnym miejscu. Naciśnij J lub dotknij ikony kilofa. Powtórz, by przerwać kopanie. Strzałka ↓ przy szybie prowadzi do kopalni.',
   'Trasa prowadzi wzdłuż średnicy Ziemi. Z głębokości 6371 km zaczniesz się wznosić ku antypodom. To fikcyjna podróż. Promień Ziemi i głębokości granic warstw przybliżono.',
   'Strzałki kierują kapsułą. Przy skale naciśnij E lub dotknij przegrody. Przez ciekłe jądro zewnętrzne kapsuła przepływa samodzielnie.',
   'Omijaj gorące skały i strugi metalu. Kryształy odbudowują osłonę. Spacja wzmacnia ją na chwilę.',
   'Przy każdej z 12 bram naciśnij E. Przeczytaj lekcję i rozwiąż jedno z dwóch zadań. W trzech miejscach brama poprosi też o własną konstrukcję.',
   'J lub przycisk powrotu przeniesie Cię na powierzchnię. Gdy wrócisz do tunelu, zaczniesz w pobliżu zapisanego miejsca.'
  ],[
+  'Collect the pickaxe and stand anywhere on solid ground. Press J or tap the pickaxe icon. Repeat to stop digging. Press ↓ by a shaft to enter a mine.',
   'The route follows a diameter of Earth. At a depth of 6,371 km you start to climb towards the antipodes. This journey is fictional. We use approximate values for Earth’s radius and layer boundaries.',
   'Steer with the arrow keys. Press E at a rock or tap the barrier. The capsule travels through the molten outer core on its own.',
   'Avoid hot rock and flowing metal. Crystals recharge your shield. Space temporarily boosts it.',
@@ -13010,20 +13085,123 @@ function diveBrief(){
  if(s.pickaxe){
   const go=button(v.mode===4?ml('Wróć do gry','Return to game'):v.deep?.e?ml('Wyjdź na antypody','Visit antipodes'):v.deep?ml('Kontynuuj przekop','Resume passage'):ml('Zacznij kopać','Start digging'),'airGo',v.mode===4?closeMenu:startDive);
   go.id='beginDeep';opts.append(go);
-  if(v.deep?.e)opts.append(button(ml('Ponowny przekop','Dig again'),'airOutline',()=>{v.deep.p=0;v.deep.e=false;v.deep.h=100;v.deep.a=s.chapter;v.deep.g=0;v.deep.t=0;startDive()}))
+  if(v.deep?.e)opts.append(button(ml('Ponowny przekop','Dig again'),'airOutline',()=>startDive(true)))
  }else{
-  el.prepend(item('p',ml('Kilof leży przed pierwszą bramą na powierzchni. Podejdź do niego lub dotknij go. Potem otwórz przekop klawiszem J lub ikoną kilofa. Dotknięcie tarczy wehikułu przy pierwszej bramie przeniesie Cię do Lizbony.','Tap the dial at the first gate to travel to Lisbon. The pickaxe lies before the first gate on the surface. Walk to it or tap it, then use J or the pickaxe icon to open the passage.'),'menuText'));
+  el.prepend(item('p',ml('Kilof leży przed pierwszą bramą na powierzchni. Podejdź do niego lub dotknij go. Potem otwórz przekop klawiszem J lub ikoną kilofa. Dotknięcie tarczy wehikułu za trzecią bramą przeniesie Cię do Lizbony.','Tap the dial beyond the third gate to travel to Lisbon. The pickaxe lies before the first gate on the surface. Walk to it or tap it, then use J or the pickaxe icon to open the passage.'),'menuText'));
   if(!mine&&!v.mode&&!seek)opts.append(button(ml('Pokaż kilof','Find pickaxe'),'airGo',()=>findTool()))
  }
  if(v.mode!==4)opts.append(button(ml('Wróć do gry','Return to game'),'airOutline',closeMenu));el.prepend(opts);
  if(v.deep?.w)el.append(button(ml('Odkryte lekcje','Lessons found'),'airOutline',()=>proofShelf()))
 }
-function startDive(){
- if(!s.pickaxe||seek||s.shaft||mine)return;
+let dig=null;
+function digState(){
+ if(!s.started||active()||mine||s.shaft||warp||dropAge)return 'off';
+ if(!s.pickaxe)return 'locked';
+ if(seek)return 'off';
+ if(dig&&dig.actor===p&&dig.level===L)return 'digging';
+ return p.grounded&&Math.abs(p.y+p.h-C.GROUND)<2&&!L.gaps.some(q=>p.x>q.a&&p.x<q.b)?'ready':'air'
+}
+function stopDig(announce=false){
+ if(!dig)return;
+ dig=null;prev=null;acc=0;
+ if(announce)showToast(ml('Kopanie przerwane.','Digging stopped.'),1250)
+}
+function groundDig(replay=false){
+ if(modal!=='none')return;
+ const state=digState();
+ if(state==='digging'){stopDig(true);return}
+ if(state==='locked'){pickHint();return}
+ if(state==='air'){
+  showToast(ml('Aby kopać, stań na ziemi. Jeśli jesteś na podeście, zeskocz.','Stand on solid ground to dig. If you’re on a platform, jump down first.'),2700);
+  return
+ }
+ if(state!=='ready')return;
+ const reach=pickPose().reach,impact=p.x-cam;
+ // Back up on the same contiguous piece of bank. Prefer facing along the
+ // trail, but turn around at a left edge. Never dig across a water gap.
+ const edge=C.nextIndex(s,L),barrier=edge<L.count?C.gateX(edge)+16:L.end;
+ let lo=0,hi=L.end;
+ for(const q of L.gaps){
+  if(q.b<=p.x)lo=Math.max(lo,q.b);
+  if(q.a>=p.x)hi=Math.min(hi,q.a);
+ }
+ const left=p.x-Math.max(45,lo),right=Math.min(hi,barrier)-p.x;
+ const face=left>=reach+12?1:right>=reach+12?-1:left>right?1:-1;
+ const fast=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ dig={actor:p,level:L,impact,stance:impact-face*reach,face,walk:0,floor:0,vy:0,lo:lo-cam,hi:hi-cam,
+  phase:'trail',debris:[],lastHit:-1,t:0,y:C.GROUND,shake:0,replay:replay===true,
+  fast,count:fast?1:3,walkTime:fast?0:reach/395};
+ autoWalk=false;p.vx=p.vy=p.dash=0;p.held=false;
+ clearMotion();$('toast').classList.remove('visible');
+ canvas.scrollIntoView({block:'nearest'})
+}
+function startDive(replay=false){
+ if(active()||mine||s.shaft||seek||!s.pickaxe)return;
+ if(modal!=='none')closeMenu();
+ groundDig(replay===true)
+}
+function stepGroundDig(dt){
+ const m=dig;
+ if(!m||digState()!=='digging'){stopDig();return}
+ if(keys.left||keys.right||keys.jump||keys.jumpQueued||keys.dash||keys.dashQueued){
+  stopDig(true);return
+ }
+ m.t+=dt;m.shake=Math.max(0,m.shake-dt);advanceDust(m,dt);
+ const swing=m.t-m.walkTime;
+ hammer(m,swing,m.count);
+ if(swing<m.count*swingLength+(m.fast?.15:.76))return;
+ dig=null;
  const v=dataSky();
- if(v.deep?.e){finishDive();return}
- v.deep??={p:0,w:0,x:600,t:0,h:100,g:0,a:s.chapter,e:false};
+ if(v.deep?.e&&!m.replay){finishDive();return}
+ if(!v.deep||m.replay)v.deep={p:0,w:v.deep?.w||0,x:600,t:0,h:100,g:0,a:s.chapter,e:false};
+ // These blows break the first surface barrier. Preserve every later stop,
+ // including an unsolved gate, and resume the existing saved passage.
+ if(v.deep.p===0){v.deep.p=1;v.deep.x=600;v.deep.a=s.chapter}
  farSwitch(v,4)
+}
+function digPanel(){
+ const width=canvas.clientWidth;
+ return width<=500?[240,1.4]:width<=800?[181,1.15]:[114,1]
+}
+function drawGroundDig(){
+ const m=dig;if(!m)return;
+ const swing=m.t-m.walkTime,exit=swing-m.count*swingLength;
+ const travel=m.fast?1:ease(0,m.walkTime,m.t),step=m.fast?0:ease(0,.35,exit);
+ const fall=m.fast?0:ease(.35,.76,exit),dx=mix(mix(m.impact,m.stance,travel),m.impact,step);
+ const y=C.GROUND,progress=(m.lastHit+1)/m.count;
+ A.draw(c,L,{...p,excavating:true},s,slides,cam,s.elapsed,false,drawScars);
+ ground();
+ if(progress>0){
+  c.save();c.beginPath();c.rect(m.lo,0,m.hi-m.lo,H);c.clip();
+  fracture(m.impact,y,progress);c.restore()
+ }
+ c.save();
+ if(fall>0){c.beginPath();c.rect(0,0,W,y+17);c.clip()}
+ m.walk=travel<1||step>0&&step<1?Math.abs(m.impact-dx)/18:0;
+ m.floor=fall>0?-1:0;m.vy=fall*450;
+ miner(m,dx,y+177*fall,1-.23*fall,Math.max(0,swing),swing>=0&&exit<0);
+ c.restore();
+ if(!m.fast)dust(m);
+ c.save();
+ const cx=W/2,[cy,scale]=digPanel();
+ c.translate(cx,cy);c.scale(scale,scale);c.translate(-cx,-cy);
+ c.fillStyle='#0c1b27ed';c.strokeStyle='#ffda91';c.lineWidth=2;
+ c.beginPath();c.roundRect(cx-250,cy-63,500,126,22);c.fill();c.stroke();
+ for(const [r,shade] of [[43,'#add5eb'],[39,'#9b4a2d'],[25,'#fe903a'],[11,'#ffdea2']])dot(cx-185,cy,r,shade);
+ c.strokeStyle='#fff5cb';c.lineWidth=3;c.beginPath();c.moveTo(cx-185,cy-40);c.lineTo(cx-185,cy);c.stroke();
+ dot(cx-185,cy-40+40*progress,7,'#102632');dot(cx-185,cy-40+40*progress,4.7,'#8effff');
+ c.textAlign='center';c.textBaseline='middle';c.fillStyle='#fff4d8';
+ c.font='700 31px system-ui';c.fillText(ml('Do jądra Ziemi','To Earth’s core')+'  ·  '+(m.lastHit+1)+'/'+m.count,cx+48,cy-31,360);
+ for(let i=0;i<m.count;i++){
+  const w=345/m.count;
+  c.fillStyle=i<=m.lastHit?'#ffc665':'#455667';
+  c.beginPath();c.roundRect(cx-123+w*i,cy-5,w-6,11,5);c.fill()
+ }
+ c.font='600 25px system-ui';c.fillStyle='#b9e8ef';
+ c.fillText(matchMedia('(pointer:coarse)').matches?ml('Dotknij, aby przerwać','Tap to stop'):ml('J  ·  Przerwij','J  ·  Stop digging'),cx+48,cy+32);
+ c.restore();
+ const dim=m.fast?ease(0,.15,exit):ease(.35,.76,exit);
+ if(dim>0){c.save();c.globalAlpha=dim;c.fillStyle='#130d09';c.fillRect(0,0,W,H);c.restore()}
 }
 function finishDive(){
  const v=dataSky();
@@ -13094,7 +13272,7 @@ function farKey(e){
  if(k==='y'&&v.mode===6&&Mirror.read(v.exp)){if(!e.repeat)Mirror.open(v);e.preventDefault();return true}
  if(k==='y'&&!warp&&!dropAge&&!seek&&!mine&&!v.city){if(!e.repeat)Echo.open();e.preventDefault();return true}
  if(k==='j'&&(v.mode===0||v.mode===4||v.mode===7)&&!seek){
-  if(!e.repeat){if(v.mode===0){if(mine||s.shaft)journeys();else diveBrief()}else farHome()}
+  if(!e.repeat){if(v.mode===0){if(mine||s.shaft)journeys();else groundDig()}else farHome()}
   e.preventDefault();return true
  }
  if(k==='g'&&(v.found||v.mode===1&&v.t>=3600)&&v.mode<=2&&!warp&&!dropAge&&!mine&&!s.shaft&&!seek&&!v.movie&&!v.city){
@@ -13127,7 +13305,7 @@ function syncFar(v,force){
  if(v.mode!==5)Voyage.hideLanding();
  const deep=v.mode===4,flying=v.mode===5,landed=v.mode===6;
  const dash=document.querySelector('.touch [data-key=dash]');
- if(dash&&(dash.textContent==='↓')!==flying){dash.textContent=flying?'↓':'»';dash.setAttribute('aria-label',flying?ml('W dół','Down'):ml('Przyspieszenie','Dash'))}
+ if(dash&&!dash.dataset.padLabel&&(dash.textContent==='↓')!==flying){dash.textContent=flying?'↓':'»';dash.setAttribute('aria-label',flying?ml('W dół','Down'):ml('Przyspieszenie','Dash'))}
  if(v.mode<4){
   const buttonKey=[lang,v.mode,!!mine,!!s.shaft,!!seek,!!warp,!!dropAge,v.t>=3600,!!v.movie,!!v.found].join();
   if(!force&&farLast===buttonKey)return false;
@@ -13135,7 +13313,7 @@ function syncFar(v,force){
   document.body.classList.remove('farWorld');
   for(const a of [farDo,farGate,farLesson,farHint,farExit])a.hidden=true;
   farGround.hidden=active()||!!mine||!!s.shaft;
-  farGround.textContent=ml('Wyprawy','Expeditions');
+  if(!farGround.dataset.padLabel)farGround.textContent=ml('Wyprawy','Expeditions');
   farEnter.hidden=!!warp||!!dropAge||!!v.movie||!(v.mode===2||v.mode===1&&v.t>=3600);
   farEnter.textContent=ml('G · Planety','G · Planets');
   return false
@@ -13156,6 +13334,7 @@ function syncFar(v,force){
  $('chapterCount').textContent=deep?bits(v.deep.w)+' / 12':flying?fmt(v.exp.t):landed?Surface.count(v)+' / 3':'';
  $('chapterFill').style.width=pct*100+'%';
  farDo.textContent=info[2];nameplate.textContent=info[3]||'';
+ farDo.disabled=deep&&(info[2]===ml('Kopanie…','Digging…')||info[2].startsWith(ml('E · Osłona ','E · Shield ')));
  if(flying&&Voyage.holding(v.exp)){
   farDo.hidden=gBoost(v.exp)<0;
   if(!farDo.hidden)farDo.textContent=ml('G · Asysta','G · Assist')
@@ -13270,7 +13449,7 @@ art.air.addEventListener('load',icon);
 function reset(){
  timeMachine.clear();resetFar(dataSky());
  warp='';landingAt=0;dropAge=dataSky().mode===1?(dataSky().descent||0):0;lastUi='';phase=flightSeconds(dataSky());safeUntil=dataSky().t+2*speedOf(dataSky());
- vy=altitudeOffset=vel=tilt=drift=0;prevent=0;catchAt=-99;snapshot=null;
+ vel=tilt=drift=0;altitudeOffset=dataSky().mode===1?dataSky().lift||0:0;prevent=0;catchAt=-99;snapshot=null;
  if(dataSky().mode===2)MoonWorld.reset(dataSky().m);if(dataSky().mode===3)resetCity();
 }
 function layer(d){
@@ -13284,17 +13463,23 @@ function layer(d){
 }
 function sync(force=false){
  moonUI(dataSky());
- if(syncFar(dataSky(),force))return;
+ if(syncFar(dataSky(),force)){if(document.body.classList.contains('hasDeck'))Deck.actions();return}
  const v=dataSky(),m=v.m,flight=v.mode===1,moon=v.mode===2,n=moon?MoonWorld.near(m):-1;
- const dist=SkyClock.height(screenTime(v)),visiting=!!alienAt(v)?.online,watching=rolling(v),balloons=totalBag(v);
- const key=[lang,v.mode,!!v.city,v.mode===3?nearCity():-1,v.mode===3&&v.city.t>10,v.bag,balloons,watching,!!v.movie,visiting,fallen(v),moon?Math.round(MoonWorld.progress(m)*100):Math.floor(v.t*2),n,v.dust,m.crystals,m.solved,warp,Math.floor(dropAge*10),bits(m.seen),layer(dist)].join('|');
+ // An avoidance maneuver changes the local height without moving the orbit
+ // clock. The local offset fades out before the transition to the next layer.
+ const viewTime=screenTime(v);
+ const normalHeight=SkyClock.height(viewTime);
+ const dodgeOffset=flight&&!warp&&!dropAge&&!fallen(v)&&viewTime<145?
+    -altitudeOffset*.0009*ease(1.5,6,viewTime)*(1-ease(120,145,viewTime)):0;
+ const dist=Math.max(0,normalHeight+dodgeOffset),visiting=!!alienAt(v)?.online,watching=rolling(v),balloons=totalBag(v);
+ const key=[lang,v.mode,!!v.city,v.mode===3?nearCity():-1,v.mode===3&&v.city.t>10,v.bag,balloons,watching,!!v.movie,visiting,fallen(v),moon?Math.round(MoonWorld.progress(m)*100):Math.floor(flightSeconds(v)*2),n,v.dust,m.crystals,m.solved,warp,Math.floor(dropAge*10),bits(m.seen),layer(dist)].join('|');
  if(!force&&key===lastUi)return;
  lastUi=key;
  document.body.classList.toggle('aloft',active());
  document.body.classList.toggle('inSky',flight);
  document.body.classList.toggle('onMoon',moon);
  gauge.hidden=active();bar.hidden=hud.hidden=!active();
- if(cityControls(v))return
+ if(cityControls(v)){if(document.body.classList.contains('hasDeck'))Deck.actions();return}
  if(!active()){
   document.querySelector('.touch [data-key=interact]').setAttribute('aria-label',ml('Otwórz bramę','Open gate'));
   document.querySelector('.touch [data-key=jump]').setAttribute('aria-label',ml('Skok','Jump'));
@@ -13308,27 +13493,28 @@ function sync(force=false){
   return
  }
  const done=bits(m.solved);
- document.querySelector('.touch [data-key=jump]').setAttribute('aria-label',moon?ml('Skok','Jump'):ml('Unieś postać','Rise'));
+ document.querySelector('.touch [data-key=jump]').setAttribute('aria-label',moon?ml('Skok','Jump'):ml('Przyspiesz w górę','Boost upward'));
  document.querySelector('.touch [data-key=interact]').setAttribute('aria-label',moon?(n===8?ml('Teleport','Teleport'):ml('Otwórz lekcję','Open lesson')):ml('Obserwatorium','Observatory'));
  $('chapterKicker').textContent=moon?ml('TAJNA PLANSZA','SECRET LEVEL'):ml('LOT BALONEM','BALLOON FLIGHT');
  $('chapterTitle').textContent=moon?ml('Księżyc','The Moon'):layer(dist);
  $('chapterCount').textContent=moon?ml('Zadania ','Tasks ')+done+' / 8':fmt(flightSeconds(v));
- $('chapterFill').style.width=(moon?MoonWorld.progress(m):v.t<300?v.t/300:((v.t-300)%260)/260)*100+'%';
- $('stage').setAttribute('aria-label',moon?ml('Księżyc. Strzałki, spacja i E.','Moon. Use arrows, space and E.'):ml('Lot. Strzałki sterują. E otwiera obserwatorium. P puszcza balony.','Flight. Steer with arrows. E opens the observatory. P releases the balloons.'));
+ $('chapterFill').style.width=(moon?MoonWorld.progress(m):v.t<300?screenTime(v)/300:((v.t-300)%260)/260)*100+'%';
+ $('stage').setAttribute('aria-label',moon?ml('Księżyc. Strzałki, spacja i E.','Moon. Use arrows, space and E.'):ml('Lot. Przytrzymaj ↑, żeby wzlecieć, lub ↓, żeby się obniżyć. B uzupełnia trzeci balon. E otwiera obserwatorium. P puszcza balony.','Flight. Hold ↑ to rise or ↓ to dip. B restores the third balloon. E opens the observatory. P releases the balloons.'));
  $('mapBtn').title=moon?ml('Stacje','Stations'):ml('Obserwatorium','Observatory');$('mapBtn').setAttribute('aria-label',$('mapBtn').title);
  const locked=!!warp||!!dropAge;
  learn.hidden=locked||!flight||watching||fallen(v);
  repair.hidden=locked||!flight||!fallen(v);
- stone.hidden=locked||!flight||v.t<300;
+ stone.hidden=locked||!flight||v.holdMoon||v.t<300;
  radio.hidden=locked||!flight||!visiting||watching;
  act.hidden=locked||(moon&&n===-1)||watching||fallen(v);map.hidden=!!warp||!!dropAge||flight;
  land.hidden=watching||!!warp||!!dropAge||!flight||v.t<3600;
  back.hidden=!!warp||moon;
  if(flight){
   const howFar=(dist<100?Math.min(dist,99.9).toFixed(1).replace('.',en()?'.':','):Math.round(dist).toLocaleString(en()?'en-US':'pl-PL'))+' km';
-  const flying=balloons-Number(fallen(v)),eta=timeToMoon(v);
-  hud.textContent=v.city?ml('Lizbona · 1 XI 1755','Lisbon · 1 Nov 1755'):watching?(v.movie?.moon?ml('Kamień → Księżyc','Stone → Moon'):ml('Kamień → Ziemia','Stone → Earth')):ml('Balony ','Balloons ')+flying+'   ·   '+howFar+(v.t>=300?'   ·   ✦ '+v.dust+(dropPhysics.toward(v.t)>0?'   ·   K → ☾':''):'');
-  nameplate.textContent=dropAge?ml('Powrót na Ziemię','Returning to Earth'):fallen(v)?ml('Utrata wysokości','Losing altitude'):watching?ml('Lot kamienia','Stone in flight'):eta>0?ml('Księżyc za ','Moon in ')+fmt(eta):stars[figureActive(v.t)][lang][0];
+  const flying=balloons,eta=timeToMoon(v);
+  const paceText=String(Math.round(speedOf(v)*100)/100).replace('.',en()?'.':',')+'×';
+  hud.textContent=v.city?ml('Lizbona · 1 XI 1755','Lisbon · 1 Nov 1755'):watching?(v.movie?.moon?ml('Kamień → Księżyc','Stone → Moon'):ml('Kamień → Ziemia','Stone → Earth')):ml('Balony ','Balloons ')+flying+'   ·   '+howFar+(v.t>=300?'   ·   ✦ '+v.dust+(!v.holdMoon&&!locked&&dropPhysics.toward(v.t)>0?'   ·   '+(matchMedia('(pointer:coarse)').matches?ml('Kamień','Stone'):'K')+' → ☾':''):'');
+  nameplate.textContent=dropAge?ml('Powrót na Ziemię','Returning to Earth'):fallen(v)?ml('Utrata wysokości','Losing altitude'):watching?ml('Lot kamienia','Stone in flight'):eta>0?paceText+'  ·  '+ml('Księżyc za ','Moon in ')+fmt(eta):stars[figureActive(v.t)][lang][0];
   learn.textContent=ml('N · Nauka','N · Study');if(v.city)learn.hidden=true;
   act.textContent=v.city?ml('E · Problemy milenijne','E · Millennium problems'):v.t<300?ml('E · Dziennik','E · Log'):ml('E · Gwiazdy','E · Stars');
   radio.textContent='U · UFO';
@@ -13337,39 +13523,42 @@ function sync(force=false){
   if(stone.textContent!==rockLabel)stone.textContent=rockLabel;
   repair.textContent=ml('B · Balon zapasowy','B · Spare balloon')+' '+Math.max(1,Math.ceil(lossDuration-sinceHit(v)))+' s';
   land.textContent=ml('L · Księżyc','L · Moon');
-  back.textContent=dropAge?(dropAge<3?ml('B · Złap ponownie','B · Grab again'):ml('P · Pomiń','P · Skip')):ml('P · Puść','P · Release');
+  back.textContent=dropAge?(dropAge<3?ml('B · Złap ponownie','B · Grab again'):ml('P · Pomiń','P · Skip')):ml('P · Puść balony','P · Release');
  }else{
   hud.textContent='◆  '+m.crystals+' / 96';
   nameplate.textContent=warp?ml('Teleportacja','Teleportation'):n===8?ml('Koniec szlaku','End of the trail'):n>=0?ml('Stacja ','Station ')+(n+1)+' / 8':ml('Trasa','Route')+'   '+Math.round(MoonWorld.progress(m)*100)+'%';
   act.textContent=n===8?ml('E · Wróć na Ziemię','E · Return to Earth'):ml('E · Otwórz lekcję','E · Open lesson');
   map.textContent=ml('Stacje','Stations')
  }
+ if(document.body.classList.contains('hasDeck'))Deck.actions()
 }
 function hint(){
  const b=item('div','','skyHelp');
  b.append(item('h3',ml('Lot balonem','Balloon flight')));
  const ol=item('ol','');
  for(const line of ml([
-  'Zbierz trzy balony i naciśnij B. Możesz iść dalej, aby zebrać do dwunastu balonów. Czas lotu na Księżyc wynosi 60 minut przy trzech balonach, 30 minut przy sześciu i 6 minut przy dwunastu.',
-  'Strzałki pozwalają ominąć ptaki i komary. Jeśli balon pęknie, masz 24 sekundy na napełnienie zapasowego klawiszem B.',
-  'Dotknij tarczy wehikułu przy pierwszej bramie albo naciśnij H, by przenieść się do Lizbony z 1755 roku. Klawisz H pozwala także wrócić. W pierwszej części lotu możesz też obserwować miasto z góry. Klawisz E udostępnia siedem problemów milenijnych.',
+  'Zbierz trzy balony. Wybierz „Leć” lub naciśnij B. Możesz iść dalej, aby zebrać do dwunastu balonów. Czas lotu na Księżyc wynosi 60 minut przy trzech balonach, 30 minut przy sześciu i 6 minut przy dwunastu.',
+  'Przytrzymaj ↑ lub spację, aby szybko wzlecieć, albo ↓, aby się obniżyć. Strzałka przy ptaku lub komarze wskazuje kierunek uniku.',
+  'Jedno trafienie przebija jeden balon. Jeśli zostaną co najmniej trzy balony, wznosisz się dalej. Im więcej balonów, tym szybszy lot. Gdy zostaną dwa, masz 24 sekundy na napełnienie zapasowego klawiszem B.',
+  'Dotknij tarczy wehikułu tuż za trzecią bramą albo naciśnij H, by przenieść się do Lizbony z 1755 roku. Klawisz H pozwala także wrócić. W pierwszej części lotu możesz też obserwować miasto z góry. Klawisz E udostępnia siedem problemów milenijnych.',
   'N otwiera lekcję matematyki. Poziomy od 1 do 4 zawierają zadania z rozwiązaniem. Poziomy od 5 do 7 są do czytania. Podczas nauki lot trwa, a balony są chronione.',
   'E otwiera dziennik atmosfery lub mapę gwiazd. Przy trzech balonach osiągniesz 100 km po 5 minutach. W kosmosie zbieraj świetlne punkty. Wleć w sondę lub dotknij jej koperty. Odebrane zadania znajdziesz w dzienniku sond pod E. Po skanowaniu UFO zada pytanie. Klawisz U pozwala rozpocząć rozmowę wcześniej.',
   'K zrzuca kamień i przełącza kamerę. Do wysokości około 339 653 km kamień spada na Ziemię, wyżej na Księżyc. Krater pozostaje na odpowiedniej planszy.',
-  'P otwiera spadochron. Przez 3 sekundy możesz ponownie złapać balony klawiszem B. Po dotarciu do Księżyca naciśnij L, aby wylądować, lub leć dalej.',
+  '„Puść balony” lub P otwiera spadochron. Aby tylko obniżyć lot, przytrzymaj ↓. Przez 3 sekundy możesz ponownie złapać balony klawiszem B. Po dotarciu do Księżyca naciśnij L, aby wylądować, lub leć dalej.',
   'Po dotarciu do Księżyca naciśnij G, aby wysłać sondę. M otwiera mapę podróży. Odkryte miejsca można odwiedzić ponownie bez powtarzania lotu.',
-  'W menu Wyprawy znajdziesz także myślogrę pod Y. Na powierzchni Ziemi po podniesieniu kilofa klawisz J otwiera trasę przez jądro.',
+  'W menu Wyprawy znajdziesz także myślogrę pod Y. Po zebraniu kilofa stań na ziemi. Naciśnij J, by zacząć kopać do jądra. Ponowne naciśnięcie J przerywa kopanie lub przywraca Cię na powierzchnię.',
   'Pauza i ukrycie karty zatrzymują zegar. Kontynuacja przywraca zapisany lot.'
  ],[
-  'Collect three balloons and press B. You can continue along the trail to collect up to twelve. Three balloons reach the Moon in 60 minutes, six in 30 minutes and twelve in 6 minutes.',
-  'Steer with the arrow keys to avoid birds and mosquitoes. If a balloon pops, press B within 24 seconds to inflate the spare.',
-  'Tap the time machine by the first gate or press H to travel to Lisbon in 1755. Press H again to return. Early in the flight you can also observe the city from above. Press E to explore the seven Millennium problems.',
+  'Collect three balloons. Choose Fly or press B. You can continue along the trail to collect up to twelve. Three balloons reach the Moon in 60 minutes, six in 30 minutes and twelve in 6 minutes.',
+  'Hold ↑ or Space for a quick climb, or ↓ to dip. An arrow beside the bird or mosquito shows which way to dodge.',
+  'Each hit pops one balloon. With at least three, you keep climbing. The more balloons you have, the faster you fly. With two, press B within 24 seconds to inflate the spare.',
+  'Tap the time machine just beyond the third gate or press H to travel to Lisbon in 1755. Press H again to return. Early in the flight you can also observe the city from above. Press E to explore the seven Millennium problems.',
   'N opens a mathematics lesson. Levels 1 to 4 have questions with solutions. Levels 5 to 7 are for reading. While studying, you keep flying and the balloons are safe.',
   'Press E for the atmosphere log or star charts. With three balloons you reach 100 km after 5 minutes. Collect points of light in space. Fly into a probe or tap its envelope. Press E to find messages in the probe log. The UFO will ask a question after its scan. Press U to talk to the crew sooner.',
   'Press K to release a stone or switch cameras. Below roughly 339,653 km the stone falls to Earth, above it to the Moon. Look for a crater on the respective level.',
-  'P opens the parachute. You have 3 seconds to catch the balloons again with B. Once you reach the Moon, press L to land or keep going.',
+  'Release or P opens the parachute. For a brief dip, hold ↓. You have 3 seconds to catch the balloons again with B. Once you reach the Moon, press L to land or keep going.',
   'After reaching the Moon, press G to launch a probe. Press M for its map. You can revisit places you have reached without repeating your flight.',
-  'Expeditions also includes the Mind Game, available with Y. On Earth, collect the pickaxe and use J to open the route through the core.',
+  'Expeditions also includes the Mind Game, available with Y. Collect the pickaxe, stand on solid ground and press J to dig to Earth’s core. Press J again to cancel or return to the surface.',
   'Pausing or hiding the tab stops the clock. Continue restores your flight.'
  ]))ol.append(item('li',line));
  b.append(ol);return b
@@ -13390,8 +13579,9 @@ function launch(){
  const v=dataSky();
  if(mine||s.shaft||seek||modal!=='none'||active())return;
  if(v.bag!==7){guide();return}
+ if(dig)return;
  if(!C.supported(L,p.x)&&!p.grounded){showToast(ml('Wystartuj po wylądowaniu na brzegu.','Land on the bank before takeoff.'));return}
- reset();v.mode=1;v.t=phase=0;v.handledScan=v.lastProbe=-1;v.holdMoon=false;safeUntil=2*speedOf(v);v.seed=Math.floor(Math.random()*4294967294)+1;
+ reset();v.mode=1;v.popped=v.clock=v.lift=v.sink=0;v.hitPass=-1;v.t=phase=0;v.handledScan=v.lastProbe=-1;v.holdMoon=false;safeUntil=2*speedOf(v);v.seed=Math.floor(Math.random()*4294967294)+1;
  v.movie=null;v.sector=false;v.harbourTried=false;v.city=null;v.strike=null;v.track=0;v.hit=v.mended=0;v.last=-1;v.x=clamp(p.x-cam,98,1102);
  v.base=p.grounded?p.y+p.h:C.GROUND;
  p.vx=p.vy=p.dash=0;clearMotion();earthFrame();
@@ -13401,7 +13591,8 @@ function launch(){
 function home(damaged=false){
  const v=dataSky(),moon=v.mode===2;
  v.holdMoon=false;markImpact(v);v.movie=null;v.best=Math.max(v.best||0,flightSeconds(v));
- v.mode=0;v.descent=0;v.record=Math.max(v.record,v.t);v.t=0;v.bag=damaged?(7&~(1<<Math.min(v.lost,2))):0;
+ v.mode=0;v.descent=0;v.record=Math.max(v.record,v.t);v.t=0;v.bag=damaged?(7&~(1<<(v.lost%3))):0;
+ v.popped=v.clock=v.lift=v.sink=0;v.hitPass=-1;
  v.extra=[];v.spent=[];v.city=null;v.strike=null;v.track=0;v.hit=v.mended=0;
  reset();clearMotion();prevent=s.elapsed+1.6;
  const floor=L.platforms.find(q=>Math.abs(q.y-v.base)<1&&p.x>=q.x-8&&p.x<=q.x+q.w+8);
@@ -13414,7 +13605,8 @@ function home(damaged=false){
 function release(){
  if(modal!=='none'||warp||dataSky().mode!==1)return;
  if(!dropAge&&dataSky().movie){markImpact(dataSky());dataSky().movie=null}
- if(dropAge){if(dropAge<3){dropAge=dataSky().descent=0;sound('correct');sync(true);save(true)}else home();return}
+ if(dropAge){if(dropAge<3){dropAge=dataSky().descent=0;sound('correct');sync(true);save(true);
+  showToast(fallen(dataSky())?ml('Masz dwa balony. Naciśnij B, aby napełnić zapasowy.','Two balloons left. Press B to inflate the spare.'):ml('Balony złapane. Lecisz dalej.','Balloons caught. Flight resumed.'),1850)}else home();return}
  dataSky().city=null;dropAge=dataSky().descent=.001;keys={};sync(true);save(true);
  showToast(ml('Spadochron otwarty. B przywraca lot przez 3 s.','Parachute open. Press B within 3 s to resume.'),2500)
 }
@@ -13451,12 +13643,15 @@ function step(raw,dt){
   if(dropAge>8.2)home();else sync();return
  }
  if(v.holdMoon&&!v.movie){sync();return}
- const event=v.holdMoon?0:SkyClock.tick(v,raw*speedOf(v));
+ // Distance and elapsed seconds are independent once the pace changes.
+ if(!v.holdMoon)v.clock=flightSeconds(v)+raw;
+ const sinking=fallen(v);
+ if(sinking)v.sink=(v.sink||0)+raw;
+ const event=v.holdMoon||sinking?0:SkyClock.tick(v,raw*speedOf(v));
  if(v.holdMoon&&v.movie)v.movie.time-=raw;
  if(event>0&&v.t>=3600){v.holdMoon=true;v.t=3600;keys={};save(true)}
  cityStep(v,dt);movieStep(v);orbitStep(v,raw);
  if(observing())safeUntil=v.t+2*speedOf(v);
- else checkWing(v,raw);
  if(fallen(v)&&sinceHit(v)>=lossDuration){home(true);return}
  if(event>0){
   save(true);sound('correct');
@@ -13468,9 +13663,14 @@ function step(raw,dt){
   const wind=18*Math.cos(phase*.47)*ease(0,6,v.t)*(1-ease(90,220,v.t));
   v.track=(v.track||0)+dt*(vel+wind);
   v.x+=dt*(vel+wind+2.42*(600-v.x));
-  vy+=dt*(dy*755-8*altitudeOffset-5*vy);altitudeOffset=clamp(altitudeOffset+dt*vy,totalBag(v)>=8?-42:-90,95);
+  // Local altitude is bounded. Holding a direction changes the flight path
+  // without multiplying the entire trip speed. Releasing recentres smoothly.
+  const goal=fallen(v)?altitudeOffset:dy<0?-169:dy>0?175:0;
+  const rate=goal?7.8:3.3;
+  const delta=clamp((goal-altitudeOffset)*(1-Math.exp(-rate*dt)),-680*dt,680*dt);
+  altitudeOffset+=delta;v.lift=altitudeOffset;
   tilt+=(vel/380-tilt)*(1-Math.exp(-dt*3.1));
-  drift+=dt*6*(tilt*24-drift);glints(v,true)
+  drift+=dt*6*(tilt*24-drift);checkWing(v,raw);glints(v,true)
  }
  courierStep(v);
  if(observing()){
@@ -13562,6 +13762,11 @@ function handleKey(e){
 document.addEventListener('keyup',e=>{if(['s','S','ArrowDown'].includes(e.key))keys.down=false});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&active()&&s.started)save(true)});
 function tap(e){
+ if(dig&&digState()==='digging'){
+  const r=canvas.getBoundingClientRect(),[cy,scale]=digPanel();
+  if(Math.abs((e.clientX-r.left)*W/r.width-W/2)<250*scale&&Math.abs((e.clientY-r.top)*H/r.height-cy)<63*scale)stopDig(true);
+  return true
+ }
  if(dataSky().mode>=4)return farTap(e);
  if(timeMachine.hit(e))return true;
  if(!active())return false;
@@ -13589,7 +13794,7 @@ function tap(e){
  canvas.focus({preventScroll:true});return true
 }
 installFar();
-return {drawScars,minePass,archives,slideExercises,active,collect,reset,step,paint,ground,launch,sync,action,atlas,guide,hint,observing,readingFlight,handleKey,tap};
+return {useClock:switchCity,airMetrics:()=>{const v=dataSky();return {n:totalBag(v),warn:recommendedDodge(v),pace:speedOf(v),falling:fallen(v),blocked:!!(warp||dropAge||v.holdMoon||rolling(v)),film:rolling(v),pausedForLanding:v.mode===5&&Voyage.holding(v.exp)}},groundDig:()=>groundDig(),digState,stopDig,drawGroundDig,stepGroundDig,groundClockNear:timeMachine.atClock,drawScars,minePass,archives,slideExercises,active,collect,reset,step,paint,ground,launch,sync,action,atlas,guide,hint,observing,readingFlight,handleKey,tap};
 
 })();
 
@@ -13604,7 +13809,7 @@ function showToast(str,ms=2000){$('toast').textContent=str;$('toast').classList.
 function sound(type){if(!s.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();let t=ac.currentTime,osc=ac.createOscillator(),gain=ac.createGain();osc.type=type==='fall'?'triangle':'sine';osc.frequency.setValueAtTime(type==='coin'?850:type==='fall'?180:type==='correct'?620:420,t);osc.frequency.exponentialRampToValueAtTime(type==='coin'?1200:type==='fall'?85:type==='correct'?920:240,t+.08);gain.gain.setValueAtTime(.035,t);gain.gain.exponentialRampToValueAtTime(.0001,t+.14);osc.connect(gain);gain.connect(ac.destination);osc.start(t);osc.stop(t+.15)}catch(e){}}
 function button(txt,cls,fn){let b=document.createElement('button');b.type='button';b.className=cls;b.textContent=txt;b.onclick=fn;return b}
 function item(tag,txt,cls=''){let e=document.createElement(tag);e.className=cls;e.textContent=txt;return e}
-function setModal(m){$('menuModal').classList.remove('lakePaper','skyPaper','skyChart','flightStudy','cityPaper','mindPaper','farBook','farTransit');if(m!=='menu')$('menuModal').classList.remove('minePaper','mineList');if(m!=='none')A.clearEffects();if(m!=='none'&&modal==='none'){lastFocus=document.activeElement;modalOrigin=lastFocus}modal=m;keys={};document.querySelectorAll('.touch button').forEach(b=>b.classList.remove('pressed'));$('intro').hidden=m!=='intro';$('gateModal').hidden=m!=='gate';$('menuModal').hidden=m!=='menu';document.body.style.overflow=m==='none'?'':'hidden';if(m==='none'){const target=modalOrigin;modalOrigin=null;if(target?.isConnected&&!target.hidden&&!target.disabled&&target.offsetParent!==null&&target!==canvas&&target.tagName==='BUTTON')target.focus({preventScroll:true});else canvas.focus({preventScroll:true});gateCooldown=performance.now()+800}else setTimeout(()=>{if(modal===m){let el=m==='gate'?$('closeGate'):m==='menu'?$('closeMenu'):$('startBtn');el.focus({preventScroll:true})}},0)}
+function setModal(m){if(m!=='none')Sky.stopDig();$('menuModal').classList.remove('lakePaper','skyPaper','skyChart','flightStudy','cityPaper','mindPaper','farBook','farTransit');if(m!=='menu')$('menuModal').classList.remove('minePaper','mineList');if(m!=='none')A.clearEffects();if(m!=='none'&&modal==='none'){lastFocus=document.activeElement;modalOrigin=lastFocus}modal=m;keys={};Deck.dismiss();document.querySelectorAll('.touch button').forEach(b=>b.classList.remove('pressed'));$('intro').hidden=m!=='intro';$('gateModal').hidden=m!=='gate';$('menuModal').hidden=m!=='menu';document.body.style.overflow=m==='none'?'':'hidden';if(m==='none'){const target=modalOrigin;modalOrigin=null;if(target?.isConnected&&!target.hidden&&!target.disabled&&target.offsetParent!==null&&target!==canvas&&target.tagName==='BUTTON')target.focus({preventScroll:true});else canvas.focus({preventScroll:true});gateCooldown=performance.now()+800}else setTimeout(()=>{if(modal===m){let el=m==='gate'?$('closeGate'):m==='menu'?$('closeMenu'):$('startBtn');el.focus({preventScroll:true})}},0)}
 function resetBoard(ch,teleport=true){Sky.reset();mine=null;seek=null;autoWalk=false;pickTime=-100;A.clearEffects();L=C.level(chapters[ch],ch);s.chapter=ch;let x=teleport?C.startPosition(s,L):s.x;p=C.player(C.clamp(x,45,L.end));if(!C.supported(L,p.x)&&!(Sky.active()&&L.platforms.some(q=>Math.abs(q.y-s.sky.base)<1&&p.x>=q.x-8&&p.x<=q.x+q.w+8)))p=C.player(C.checkpoint(s,L));cam=C.clamp(p.x-300,0,Math.max(0,camEnd()));previousProgress=-1;refresh(true)}
 function current(){return C.nextIndex(s,L)}
 function updateTrail(){const el=$('trail');el.replaceChildren();L.chapter.slides.forEach((v,i)=>{const a=slides[v],b=button(a.label,a.kind+(v<s.frontier?' done':v===s.frontier?' current':''),()=>{if(v<=s.frontier){if(v===s.frontier){p=C.player(C.gateX(i)-30);cam=C.clamp(p.x-320,0,camEnd())}openGate(v)}});if(shafts[v]){b.classList.add('hasShaft');}b.disabled=v>s.frontier;b.title=a.title+(shafts[v]?ml(" · Kopalnia"," · Mine"):"");b.setAttribute('aria-label',tr('Slajd ')+a.label+': '+a.title+(v<s.frontier?tr(' — ukończony'):''));el.append(b)});let cur=el.querySelector('.current');if(cur)el.scrollLeft=Math.max(0,cur.offsetLeft-el.offsetLeft-el.clientWidth/2)}
@@ -13702,7 +13907,8 @@ function help(){if(Sky.active()){Sky.guide();return}if(mine){pitRoute();return}m
  tr('6. Podejdź do bramy i naciśnij E lub dotknij bramy. Koperta oznacza przykład lub objaśnienie. W zadaniach trzeba wskazać wszystkie poprawne odpowiedzi.'),
  tr('7. Przycisk „Otwórz bez gry” prowadzi od razu do aktualnego slajdu. Pominięte przedmioty można zebrać po powrocie na planszę.'),
  tr('8. Gra zapisuje postęp na tym urządzeniu. Zapis do pliku umożliwia przeniesienie gry na inne urządzenie.')
- ,ml('9. Podejdź do kilofa przed pierwszą bramą lub dotknij go. Przy wejściu do kopalni naciśnij ↓ lub S. Strzałka ↓ wskazuje następną komorę. Klawisz E otwiera tekst przy lampie. Naciśnij L, aby winda zabrała Cię na powierzchnię. Wykaz wszystkich szybów jest pod planszą.','9. Walk to the pickaxe before the first gate or tap it. Press ↓ or S at a mine entrance. The ↓ symbol points to the next chamber. Press E to read by a lamp. Press L to ride the lift to the surface. The list of shafts is below the level.')].forEach(x=>info.append(item('p',x)));el.append(info,button(tr('Wróć do gry'),'goldButton',closeMenu))}
+ ,ml('9. Wybierz „Weź kilof” lub podejdź do niego przed pierwszą bramą. Przy szybie wybierz „Do kopalni” lub naciśnij ↓ albo S. Strzałka ↓ wskazuje następną komorę. Klawisz E otwiera tekst przy lampie. Naciśnij L, aby winda zabrała Cię na powierzchnię. Wykaz wszystkich szybów jest pod planszą.','9. Choose Get pickaxe or walk to it before the first gate. At a shaft choose Enter mine or press ↓ or S. The ↓ symbol points to the next chamber. Press E to read by a lamp. Press L to ride the lift to the surface. The list of shafts is below the level.')
+ ,ml('10. Po zebraniu kilofa stań w dowolnym miejscu na stałym gruncie. Wybierz „Kop do jądra” lub naciśnij J. Powtórz, by przerwać. Pod ziemią użyj E przy skale lub bramie. Naciśnij J, aby wrócić na powierzchnię.','10. Once you have the pickaxe, stand anywhere on solid ground. Choose Dig to core or press J. Repeat to stop. Underground, press E at a rock or gate. Press J to return to the surface.')].forEach(x=>info.append(item('p',x)));el.append(info,button(tr('Wróć do gry'),'goldButton',closeMenu))}
 function summary(){menuFunction=summary;let el=showMenu(tr('Ukończono wyprawę'),tr('624 PIECZĘCIE'));el.append(item('p',tr('Przeczytano wszystkie slajdy i zaliczono wszystkie punkty zadań. Ostatnie wykłady przedstawiają wspólny aparat matematyczny oraz hipotezę UATG, która pozostaje hipotezą badawczą.'),'menuText'));let g=item('div','','endSummary');[[s.frontier,tr('slajdów')],[s.quizCorrect,tr('odpowiedzi')],[s.coins,tr('punktów')]].forEach(([v,l])=>{let k=item('div','');k.append(item('strong',String(v)),item('span',l));g.append(k)});el.append(g,button(tr('Powróć do atlasu wykładów'),'goldButton',showMap))}
 function interact(){if(Sky.active()){Sky.action();return}if(mine){mineAction();return}
  if(modal!=='none')return;
@@ -13761,12 +13967,13 @@ function openImage(){if(!gate)return;let url=URL.createObjectURL(new Blob([makeS
 const keyMap={ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right',ArrowUp:'jump',' ':'jump',w:'jump',W:'jump',Shift:'dash',e:'interact',E:'interact'};
 document.addEventListener('keydown',e=>{
  if((e.key==='n'||e.key==='N')&&Sky.readingFlight()&&!['SELECT','INPUT','TEXTAREA'].includes(e.target.tagName)&&!e.metaKey&&!e.ctrlKey){if(!e.repeat)closeMenu();e.preventDefault();return}
- if(e.key==='Escape'){e.preventDefault();if(modal==='gate')closeGate();else if(modal==='menu')closeMenu();else if(modal==='none')pause();return}
+ if(e.key==='Escape'){e.preventDefault();if(modal==='none'&&Sky.digState()==='digging'){Sky.stopDig(true);return}if(modal==='gate')closeGate();else if(modal==='menu')closeMenu();else if(modal==='none')pause();return}
  if(modal!=='none'){
   if(e.key==='Tab'){const active=modal==='gate'?$('gateModal'):modal==='menu'?$('menuModal'):$('intro');let elements=[...active.querySelectorAll('button:not(:disabled),summary,[href],input:not([type=hidden])')].filter(el=>el.offsetParent!==null);if(elements.length){let f=elements[0],last=elements.at(-1);if(e.shiftKey&&document.activeElement===f){last.focus();e.preventDefault()}else if(!e.shiftKey&&document.activeElement===last){f.focus();e.preventDefault()}}}
   return
  }
  if(e.target.tagName==='BUTTON'&&(e.key==='Enter'||(e.key===' '&&e.target.matches(':focus-visible'))))return;
+ if(Sky.digState()==='digging'&&['e','E','b','B','h','H','y','Y','ArrowDown','s','S'].includes(e.key)){e.preventDefault();return}
  if(Sky.handleKey(e))return;
  if(['ArrowDown','s','S'].includes(e.key)){e.preventDefault();if(!e.repeat)descend();return}
  if(mine&&['l','L'].includes(e.key)){e.preventDefault();if(!e.repeat)callLift();return}
@@ -13774,14 +13981,314 @@ document.addEventListener('keydown',e=>{
  const k=keyMap[e.key];if(k){e.preventDefault();if(k==='interact'){if(!e.repeat)interact()}else{if(!e.repeat&&(k==='jump'||k==='dash'))keys[k+'Queued']=true;keys[k]=true}}
 });
 document.addEventListener('keyup',e=>{let k=keyMap[e.key];if(k)keys[k]=false});window.addEventListener('blur',()=>{keys={};document.querySelectorAll('.touch button.pressed').forEach(b=>b.classList.remove('pressed'))});
-document.querySelectorAll('.touch button[data-key]').forEach(b=>{let k=b.dataset.key;
- if(k==='interact'){b.addEventListener('click',e=>{e.preventDefault();if(modal==='none')interact()});return}
- b.addEventListener('pointerdown',e=>{e.preventDefault();if(b.hasPointerCapture?.(e.pointerId)===false){try{b.setPointerCapture(e.pointerId)}catch{}}b.classList.add('pressed');{if(k==='jump'||k==='dash')keys[k+'Queued']=true;keys[k]=true}});
- ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>{keys[k]=false;b.classList.remove('pressed')}))
-});
+// The action strip lives outside the scene. The canonical game buttons keep
+// their original handlers so a pointer, a shortcut and the LMS use the same path.
+const Deck=(()=>{
+ const paths={
+  left:'M20 12H4 M11 5l-7 7 7 7',
+  right:'M4 12h16 M13 5l7 7-7 7',
+  jump:'M12 21V4 M4.5 11.5 12 4l7.5 7.5',
+  dash:'M4 6l6 6-6 6 M13 6l6 6-6 6',
+  up:'M5 10l7-7 7 7 M5 17l7-7 7 7 M12 11v10',
+  down:'M12 3v17 M4.5 12.5 12 20l7.5-7.5',
+  dig:'M2 8q10-11 20 4Q13 5 2 8Z M12 8 3.5 20.5l2 1.5L15 9 M13 5l2-3 2 1-2 3',
+  stop:'M6 5h12a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z',
+  door:'M3 21h18M5 21V10a7 7 0 0 1 14 0v11 M8 21V10a4 4 0 0 1 8 0v11 M13 14h.4',
+  book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  route:'m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3V6 M8 3v15m8-12v15',
+  mine:'m2 20 2-9 5-7h6l6 8 1 8H2Zm5 0v-6a5 5 0 0 1 10 0v6M7 14h10',
+  clock:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M12 6v6l4 2',
+  compass:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9M16 8l-2 6-6 2 2-6 6-2Z',
+  balloon:'M19 9c0 4-4.3 8-7 8S5 13 5 9a7 7 0 1 1 14 0ZM12 17l-2 3h4l-2-3Zm0 3-1 2M8 9q0-2 2-3',
+  shield:'M12 2Q8 5 3 5q0 12 9 17 9-5 9-17-5 0-9-3Z M7 12l3 3 6-6',
+  play:'M8 5l11 7-11 7Z',
+  lift:'M3 21V3h18v18H3Zm9-4V7m-4 4 4-4 4 4'
+ };
+ const svg=tag=>document.createElementNS('http://www.w3.org/2000/svg',tag);
+ function glyph(id){
+  const pic=svg('svg'),path=svg('path');
+  pic.setAttribute('viewBox','0 0 24 24');pic.setAttribute('class','padIcon');
+  pic.setAttribute('aria-hidden','true');path.setAttribute('d',paths[id]);pic.append(path);return pic
+ }
+ function label(b,text,pic,key='',description=''){
+  const sig=[text,pic,key,description].join('|');
+  if(b.dataset.padLabel===sig&&b.querySelector('.padLabel'))return;
+  b.dataset.padLabel=sig;
+  const span=item('span',text,'padLabel');
+  b.replaceChildren();if(pic)b.append(glyph(pic));b.append(span);
+  if(key){const k=item('kbd',key,'padKey');k.setAttribute('aria-hidden','true');b.append(k)}
+  b.setAttribute('aria-label',description||text);
+  if(key)b.setAttribute('aria-keyshortcuts',({'↓':'ArrowDown','↑':'ArrowUp','←':'ArrowLeft','→':'ArrowRight'})[key]||key);
+  else b.removeAttribute('aria-keyshortcuts');
+  b.title=(description||text)+(key?'  ('+key+')':'')
+ }
+ const held=new Map(),keyboard=new Set(),motion=[];
+ let impulse=null;
+ function stopImpulse(){
+  if(!impulse)return;
+  const u=impulse;impulse=null;clearTimeout(u.end);release(u.id)
+ }
+ function releasePointer(e){
+  const prev=held.get(e.pointerId);
+  if(!prev)return;
+  // A tap can begin and end between animation frames. Give a deliberate tap
+  // a short upward or downward stroke. A hold ends as soon as the thumb lifts.
+  const upDown=prev.k==='jump'||prev.k==='down';
+  const tap=upDown&&s.sky?.mode===1&&modal==='none'&&e.type==='pointerup'
+   &&performance.now()-prev.start<160&&!prev.slid&&!prev.b.hidden&&
+   !Sky.airMetrics().blocked&&!Sky.airMetrics().falling;
+  if(tap){
+   stopImpulse();
+   const id=Symbol('tap');
+   impulse={id,end:setTimeout(stopImpulse,780)};
+   held.set(id,{b:prev.b,k:prev.k})
+  }
+  release(e.pointerId)
+ }
+ let ready=false,lastKey='',lastScene='',previousMode=-1,nav,spot,core,launch,clock,down,yAxis,guidance;
+ const pad=document.querySelector('.touch'),get=k=>pad.querySelector('[data-key="'+k+'"]');
+ const visible=(b,on)=>{if(b.hidden===on)b.hidden=!on};
+ const isTouch=matchMedia('(pointer:coarse),(max-width:820px)');
+ function updateKey(k){
+  let hold=false;
+  for(const entry of held.values())if(entry.k===k){hold=true;break}
+  const down=hold||keyboard.has(k);
+  if(down&&!keys[k]&&(k==='jump'||k==='dash'))keys[k+'Queued']=true;
+  keys[k]=down;
+  for(const b of motion)if(b.dataset.key===k)b.classList.toggle('pressed',down)
+ }
+ function release(id){
+  const orig=held.get(id);if(!orig)return;
+  held.delete(id);updateKey(orig.k)
+ }
+ function dismiss(){
+  stopImpulse();keyboard.clear();
+  for(const pid of [...held.keys()])release(pid);
+  for(const b of motion)b.classList.remove('pressed')
+ }
+ function bind(b){
+  motion.push(b);
+  b.addEventListener('pointerdown',e=>{
+   if(modal!=='none'||e.button!==0||b.disabled)return;
+   e.preventDefault();release(e.pointerId);
+   try{b.setPointerCapture(e.pointerId)}catch{}
+   const k=b.dataset.key;
+   if(k==='jump'||k==='down')stopImpulse();
+   held.set(e.pointerId,{b,k,zone:b.parentNode,start:performance.now()});updateKey(k)
+  });
+  // A thumb can slide to the opposite direction without lifting. It cannot
+  // accidentally activate an action such as letting go of the balloons.
+  b.addEventListener('pointermove',e=>{
+   const prev=held.get(e.pointerId);if(!prev||e.pointerType==='mouse')return;
+   const dest=document.elementFromPoint(e.clientX,e.clientY)?.closest('button[data-key]');
+   if(!dest||prev.zone!==dest.parentNode||dest.disabled||!motion.includes(dest)||prev.b===dest)return;
+   held.set(e.pointerId,{b:dest,k:dest.dataset.key,zone:prev.zone,slid:true});updateKey(prev.k);updateKey(dest.dataset.key)
+  });
+  b.addEventListener('contextmenu',e=>e.preventDefault());
+  b.addEventListener('click',e=>{
+   if(e.detail||modal!=='none')return;
+   const id=Symbol('key');held.set(id,{b,k:b.dataset.key});updateKey(b.dataset.key);
+   setTimeout(()=>release(id),240)
+  })
+ }
+ function walkToPick(){
+  if(s.pickaxe||mine||s.sky.mode||autoWalk||modal!=='none')return;
+  if(p.x>365||!p.grounded||Math.abs(p.y+p.h-C.GROUND)>2)findTool();
+  keys={};dismiss();autoWalk=true;
+  $('toast').classList.remove('visible');
+  canvas.focus({preventScroll:true});canvas.scrollIntoView({block:'nearest'});
+  sync(true)
+ }
+ function handleDig(){
+  if(modal!=='none')return;
+  if(!s.pickaxe)walkToPick();
+  else if(!autoWalk){Sky.groundDig();sync(true)}
+ }
+ function useGate(){
+  if(modal!=='none'||Sky.digState()==='digging')return;
+  if(closeGateIndex()===current()&&current()<L.count)interact();else nextGate()
+ }
+ function closeGateIndex(){
+  if(!L||!p)return -1;
+  let j=Math.round((p.x-C.START)/C.GAP);
+  return j>=0&&j<L.count&&L.chapter.slides[j]<=s.frontier&&Math.abs(C.gateX(j)-p.x)<C.REACH?j:-1
+ }
+ function contextButton(id,cb,classes){
+  const b=button('',classes,()=>{if(modal==='none'&&!b.disabled)cb()});
+  b.id=id;return b
+ }
+ function install(){
+  if(ready)return;
+  ready=true;
+  const strip=$('pitStrip');
+  strip.setAttribute('role','group');
+  core=contextButton('coreDig',handleDig,'fieldKey mainMove');
+  launch=contextButton('fieldFly',()=>Sky.launch(),'fieldKey flyMove');
+  clock=contextButton('fieldClock',()=>Sky.useClock(),'fieldKey');
+  const focus=$('focusGate');
+  focus.onclick=useGate;
+  focus.classList.remove('goldButton');focus.classList.add('fieldKey');$('pitDown').classList.add('fieldKey');
+  spot=$('pitName');
+  strip.prepend(core,$('pitDown'),launch,clock,focus);
+  nav=item('div','','routeShelf');nav.id='routeShelf';nav.setAttribute('role','group');
+  const mines=contextButton('openMines',pitIndex,'routeKey');
+  nav.append(mines,$('libraryBtn'),$('expeditions'));
+  strip.after(nav);
+  const interactButton=get('interact');interactButton.hidden=true;
+  interactButton.onclick=()=>{if(modal==='none')interact()};
+  down=item('button','');down.type='button';down.dataset.key='down';down.id='touchLower';
+  get('jump').before(down);
+  yAxis=item('div','','trajectory');yAxis.id='verticalFlight';
+  for(const k of ['jump','down']){
+   const b=item('button','');b.type='button';b.dataset.key=k;
+   b.id=k==='jump'?'airBoost':'airLower';yAxis.append(b);bind(b)
+  }
+  guidance=item('div','','deckNote');guidance.id='deckNote';
+  guidance.setAttribute('role','status');
+  $('skyBar').prepend(yAxis,$('moonArrival'));
+  $('skyBar').after(guidance);
+  pad.setAttribute('role','group');
+  for(const b of pad.querySelectorAll('button[data-key]'))if(b!==interactButton)bind(b);
+  document.addEventListener('keydown',e=>{
+   if(modal!=='none'||e.repeat||e.ctrlKey||e.altKey||e.metaKey||!e.defaultPrevented)return;
+   let k=keyMap[e.key]||(['s','S','ArrowDown'].includes(e.key)?'down':null);
+   if(k&&k!=='interact'&&keys[k]){keyboard.add(k);if(k==='jump'||k==='down')stopImpulse();updateKey(k)}
+  });
+  document.addEventListener('keyup',e=>{
+   let k=keyMap[e.key]||(['s','S','ArrowDown'].includes(e.key)?'down':null);
+   if(k&&k!=='interact'){keyboard.delete(k);updateKey(k)}
+  });
+  for(const name of ['pointerup','pointercancel','lostpointercapture'])document.addEventListener(name,releasePointer,true);
+  window.addEventListener('blur',dismiss);document.addEventListener('visibilitychange',dismiss);
+  window.addEventListener('resize',()=>{lastKey='';lastScene=''});
+  document.body.classList.add('hasDeck');sync(true)
+ }
+
+ function steering(mode,deep,vertical,lock,falling){
+  const airborne=mode===1;
+  const meter=$('skyReadout'),tools=document.querySelector('.topbar .barActions');
+  if(airborne&&meter.parentNode!==tools.parentNode)tools.before(meter);
+  if(!airborne&&meter.parentNode===tools.parentNode)canvas.parentNode.append(meter);
+  pad.setAttribute('aria-label',ml('Sterowanie postacią','Movement'));
+  pad.dataset.layout=vertical?'vertical':deep?'deep':'land';
+  visible(down,vertical&&!lock&&!falling);
+  visible(get('dash'),!vertical&&!lock);
+  // In the capsule the main action itself operates the shield between stops.
+  visible(get('jump'),!deep&&!lock&&!falling);
+  for(const key of ['left','right'])get(key).disabled=lock;
+  label(get('left'),ml('W lewo','Left'),'left');
+  label(get('right'),ml('W prawo','Right'),'right');
+  if(!vertical)label(get('dash'),ml('Sprint','Dash'),'dash');
+  label(get('jump'),deep?ml('Osłona','Shield'):airborne?ml('Przyspiesz','Boost'):vertical?ml('W górę','Rise'):ml('Skok','Jump'),deep?'shield':airborne?'up':'jump','',airborne?ml('Przytrzymaj, aby przyspieszyć w górę','Hold to boost upward'):'');
+  label(down,airborne?ml('Obniż lot','Dip'):ml('W dół','Down'),'down','',ml('Przytrzymaj, aby obniżyć lot','Hold to descend'));
+  visible(yAxis,vertical&&!lock&&!falling);
+  label($('airBoost'),airborne?ml('Przyspiesz','Boost'):ml('W górę','Rise'),'', '↑',ml('Przytrzymaj, aby szybko wzlecieć','Hold to rise quickly'));
+  label($('airLower'),airborne?ml('Obniż lot','Dip'):ml('W dół','Down'),'', '↓',ml('Przytrzymaj, aby obniżyć lot','Hold to descend'));
+  pad.classList.toggle('locked',lock);
+  pad.classList.toggle('limp',falling);
+  document.body.dataset.transport=mine?'shaft':String(mode);
+  $('skyBar').setAttribute('aria-label',ml('Dostępne czynności','Available actions'));
+  $('skyBar').setAttribute('role','group');
+  $('pitStrip').setAttribute('aria-label',ml('Dostępne czynności','Available actions'));
+  nav.setAttribute('aria-label',ml('Mapy i materiały','Maps and resources'))
+ }
+ function floor(state,near,gate,byClock,a){
+  const digging=state==='digging',want=!s.pickaxe,blind=state==='air',flying=s.sky.bag===7;
+  const mineDoor=!!near&&!want&&!digging,ready=state==='ready';
+  const focus=$('focusGate'),pit=$('pitDown');
+  core.disabled=blind||autoWalk;
+  core.classList.toggle('working',digging);
+  document.body.classList.toggle('workingGround',digging);
+  visible(core,true);visible(focus,!digging);visible(clock,byClock&&!digging);
+  visible(launch,flying&&!digging&&!seek);
+  launch.disabled=!C.supported(L,p.x)&&!p.grounded;
+  visible(pit,mineDoor);
+  if(want)label(core,autoWalk?ml('Po kilof…','On my way…'):ml('Weź kilof','Get pickaxe'),'dig','',ml('Podejdź do kilofa i podnieś go','Walk to the pickaxe and pick it up'));
+  else label(core,digging?ml('Przerwij kopanie','Stop digging'):ml('Kop do jądra','Dig to core'),digging?'stop':'dig','J',digging?ml('Przerwij kopanie','Stop digging'):ml('Kop w tym miejscu do jądra Ziemi','Dig here to Earth’s core'));
+  if(mineDoor)pit.disabled=!ready;
+  if(mineDoor)label(pit,ml('Do kopalni','Enter mine'),'mine','↓',ml('Wejdź do kopalni','Enter the mine'));
+  if(byClock)label(clock,ml('Wehikuł czasu','Time machine'),'clock','H');
+  if(flying)label(launch,ml('Leć','Fly')+' · '+String(Math.round(a.pace*100)/100).replace('.',en()?'.':',')+'×','balloon','B',ml('Rozpocznij lot. Liczba balonów ','Take off. Balloons ')+a.n);
+  if(!digging){
+   const done=current()===L.count;
+   const atNext=gate>=0&&gate===current();
+   const name=atNext?ml('Otwórz bramę','Open gate'):!done?ml('Czytaj slajd','Read slide'):s.frontier===slides.length?ml('Podsumowanie','Summary'):ml('Dalej','Continue');
+   label(focus,name,atNext?'door':'book',atNext?'E':'',!atNext&&!done?ml('Otwórz bieżący slajd bez przechodzenia planszy','Read the current slide without walking to the gate'):'')
+  }
+  let text=digging?ml('Przejście przez Ziemię','Through Earth'):
+   want?(autoWalk?ml('Postać podchodzi do kilofa.','Walking to the pickaxe.'):ml('Podnieś kilof, aby kopać w dowolnym miejscu na ziemi.','Collect the pickaxe to dig anywhere on solid ground.')):
+   blind?ml('Aby kopać, stań na ziemi.','Stand on solid ground to dig.'):
+   byClock?ml('Wehikuł prowadzi do Lizbony w 1755 roku.','This clock leads to Lisbon in 1755.'):
+   mineDoor?ml('Tu jest szyb. Do jądra możesz kopać z każdego miejsca na ziemi.','There is a mine here. Dig to the core anywhere on solid ground.'):
+   ready?ml('Możesz kopać dokładnie w miejscu, w którym stoisz.','You can dig right where you stand.'):'';
+  spot.textContent=text;
+  label($('openMines'),ml('Kopalnie','Mines')+' '+pitCount()+'/15','mine');
+  label($('libraryBtn'),ml('Slajdy','Slides'),'book','',ml('Slajdy tej planszy','Slides for this level'));
+  label($('expeditions'),ml('Wyprawy','Expeditions'),'compass');
+  $('pitStrip').dataset.count=String([core,launch,clock,pit,focus].filter(b=>!b.hidden).length)
+ }
+ // Split off physical keyboard shortcuts without changing the original label
+ // or replacing any action button that can still have pointer capture.
+ function actions(){
+  if(!ready)return;
+  for(const b of $('skyBar').querySelectorAll('button.skyKey:not([hidden])')){
+   if(b.firstElementChild?.classList.contains('shortcutTag'))continue;
+   const raw=b.textContent;
+   const m=raw.match(/^([A-Z])(\s+·\s+)(.+)$/);
+   if(!m){b.removeAttribute('aria-keyshortcuts');continue}
+   const tag=item('kbd',m[1],'shortcutTag'),sep=item('span',m[2]);
+   tag.setAttribute('aria-hidden','true');sep.hidden=true;
+   b.setAttribute('aria-keyshortcuts',m[1]);
+   b.replaceChildren(tag,sep,document.createTextNode(m[3]))
+  }
+ }
+ function invalidate(){lastKey=''}
+ function sync(force=false){
+  if(!ready||!s.started||!s.sky)return;
+  const v=s.sky,mode=v.mode||0,scene=mine?-1:mode;
+  const a=Sky.airMetrics(),deep=mode===4,vertical=mode===1||mode===5,air=mode===1;
+  const state=Sky.digState();
+  const gate=scene===0?closeGateIndex():-1;
+  const here=scene===0?nearVein():null,byClock=scene===0&&Sky.groundClockNear();
+  const locked=air&&a.blocked||a.pausedForLanding||!!mine&&mine.phase!=='play';
+  const st=[lang,scene,locked,a.falling,isTouch.matches].join();
+  if(force||st!==lastScene){
+   if(scene!==previousMode||locked||a.falling)dismiss();
+   lastScene=st;previousMode=scene;
+   steering(mode,deep,vertical,locked,a.falling)
+  }
+  const sig=[st,a.warn,state,gate,here?.id,byClock,!!seek,autoWalk,s.chapter,s.frontier,a.n,!!v.city,air&&v.t<120,air&&v.t>=300,air&&v.holdMoon,!!v.descent,!!v.movie,mine?.phase,mine?.room,mine?.floor,!!s.pickaxe].join();
+  if(!force&&sig===lastKey)return;
+  lastKey=sig;
+  if(scene===0)floor(state,here,gate,byClock,a);
+  else{
+   document.body.classList.remove('workingGround');
+   for(const b of [core,clock,launch])visible(b,false)
+  }
+  for(const btn of motion){
+   const wanted=!!a.warn&&a.warn===btn.dataset.key;
+   btn.classList.toggle('steerHere',wanted)
+  }
+  let txt='';
+  if(air&&!a.blocked){
+   if(a.falling)txt=ml('Zostały dwa balony. Napełnij zapasowy, aby znów się wznosić.','Two balloons left. Inflate the spare to climb again.');
+   else if(a.warn)txt=a.warn==='jump'?ml('↑ Przytrzymaj „Przyspiesz”, aż miniesz zagrożenie.','↑ Hold Boost until the danger has passed.'):ml('↓ Przytrzymaj „Obniż lot”, aż miniesz zagrożenie.','↓ Hold Dip until the danger has passed.');
+   else if(v.t<120&&!v.city)txt=ml('Gdy pojawi się strzałka, przytrzymaj wskazany przycisk.','When an arrow appears, hold the highlighted button.')
+  }
+  guidance.classList.toggle('isWarning',!!a.warn);
+  if(txt!==guidance.textContent)guidance.textContent=txt;
+  visible(guidance,!!txt);
+  if(scene===-1){
+   if(!$('pitLift').hidden)label($('pitLift'),ml('Winda','Lift'),'lift','L');
+   if(!$('pitDown').hidden)label($('pitDown'),ml('Kop dalej','Dig deeper'),'dig','↓')
+  }
+ }
+ return {install,sync,dismiss,invalidate,actions}
+})();
+
 canvas.addEventListener('click',e=>{if(modal!=='none')return;if(Sky.tap(e))return;if(pitClick(e))return;let r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*1200+cam;let i=Math.round((x-C.START)/C.GAP);if(i>=0&&i<L.count&&Math.abs(C.gateX(i)-x)<80&&Math.abs(p.x-C.gateX(i))<C.REACH)openGate(L.chapter.slides[i]);else canvas.focus()});
 $('taskJump').onclick=()=>{if(answerLocked){advanceQuestion();return} $('taskArea').scrollIntoView({block:'start',behavior:'smooth'});$('taskChoices').querySelector('button:not(:disabled)')?.focus({preventScroll:true});};
-$('closeGate').onclick=closeGate;$('confirmGate').onclick=confirmGate;$('nextQuestion').onclick=advanceQuestion;$('closeMenu').onclick=closeMenu;$('mapBtn').onclick=showMap;$('libraryBtn').onclick=showLibrary;$('focusGate').onclick=nextGate;$('pauseBtn').onclick=pause;$('helpBtn').onclick=help;$('homeBtn').onclick=()=>{setModal('intro');$('continueBtn').hidden=!s.started};$('restartPosition').onclick=()=>{if(Sky.active()){Sky.guide();return}if(mine){restoreStep();return}p=C.player(C.checkpoint(s,L));cam=C.clamp(p.x-300,0,Math.max(0,camEnd()));showToast(tr('Powrót do punktu kontrolnego.'));save(true)};$('soundBtn').onclick=()=>{s.sound=!s.sound;refresh();sound('coin');save(true)};
+$('closeGate').onclick=closeGate;$('confirmGate').onclick=confirmGate;$('nextQuestion').onclick=advanceQuestion;$('closeMenu').onclick=closeMenu;$('mapBtn').onclick=showMap;$('libraryBtn').onclick=showLibrary;$('focusGate').onclick=nextGate;$('pauseBtn').onclick=pause;$('helpBtn').onclick=help;$('homeBtn').onclick=()=>{setModal('intro');$('continueBtn').hidden=!s.started};$('restartPosition').onclick=()=>{Sky.stopDig();if(Sky.active()){Sky.guide();return}if(mine){restoreStep();return}p=C.player(C.checkpoint(s,L));cam=C.clamp(p.x-300,0,Math.max(0,camEnd()));showToast(tr('Powrót do punktu kontrolnego.'));save(true)};$('soundBtn').onclick=()=>{s.sound=!s.sound;refresh();sound('coin');save(true)};
 $('fullBtn').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else showToast(tr('Użyj pełnego ekranu przeglądarki.'))}catch(e){showToast(tr('Pełny ekran niedostępny w tej przeglądarce.'))}};
 $('exportBtn').onclick=exportState;$('importBtn').onclick=()=>$('importFile').click();$('importFile').onchange=e=>{if(e.target.files[0])importState(e.target.files[0])};$('zoomIn').onclick=()=>setZoom(zoom+.25);$('zoomOut').onclick=()=>setZoom(zoom-.25);$('zoomReset').onclick=()=>setZoom(1);$('openSlide').onclick=openImage;
 $('startBtn').onclick=()=>begin(true);$('continueBtn').onclick=()=>begin(false);$('continueBtn').hidden=!s.started;$('introQuizTotal').textContent=totalQuestions;
@@ -13792,14 +14299,14 @@ window.addEventListener('pagehide',()=>{if(s.started)save(true)});window.addEven
 let last=performance.now(),acc=0,prev=null;
 document.addEventListener('visibilitychange',()=>{last=performance.now();keys={};acc=0;prev=null;document.querySelectorAll('.touch button.pressed').forEach(b=>b.classList.remove('pressed'))});
 function paint(){
- if(Sky.active()){Sky.paint();return}let frame=p;if(mine){drawMine();return}
+ if(Sky.active()){Sky.paint();return}let frame=p;if(mine){drawMine();return}if(Sky.digState()==='digging'){Sky.drawGroundDig();return}
  if(prev&&prev.owner===p){
   let k=acc/C.STEP;
   frame={...p,x:prev.x+(p.x-prev.x)*k,y:prev.y+(p.y-prev.y)*k,walk:prev.walk+(p.walk-prev.walk)*k};
  }
  A.draw(ctx,L,frame,s,slides,cam,s.elapsed,false,Sky.drawScars);drawMarker();Sky.ground();
 }
-function tick(now){if(document.getElementById("musicPanel")?.open){last=now;keys={};requestAnimationFrame(tick);return}
+function tick(now){if(modal==='none')Deck.sync();if(document.getElementById("musicPanel")?.open){last=now;keys={};requestAnimationFrame(tick);return}
  const realDt=Math.max(0,(now-last)/1000);
  let dt=C.clamp(realDt,0,.09);last=now;
  if(Sky.active()){
@@ -13811,7 +14318,9 @@ function tick(now){if(document.getElementById("musicPanel")?.open){last=now;keys
   }
   requestAnimationFrame(tick);return;
  }
- if(modal==='none'&&mine){
+ if(modal==='none'&&Sky.digState()==='digging'){
+  if(!document.hidden){Sky.stepGroundDig(dt);paint()}
+ }else if(modal==='none'&&mine){
   acc+=dt;prev=null;
   while(acc>=C.STEP&&mine&&modal==='none'){acc-=C.STEP;stepMine(C.STEP)}
   if(s.started)save();updatePitUI();if(modal==='none')paint()
@@ -13837,7 +14346,7 @@ function pickLanguage(next){
  try{localStorage.setItem('tensor-language',lang)}catch{}
  refreshData();
  translateUI();TermBook.reloadGloss();
- keys={};refresh(true);
+ keys={};Deck.dismiss();refresh(true);Deck.sync(true);
  $('toast').classList.remove('visible');$('toast').textContent='';
  if(modal==='gate'&&gate){
   const top=$('gateBody').scrollTop,left=$('slideViewport').scrollLeft,down=$('slideViewport').scrollTop;
@@ -13872,7 +14381,7 @@ document.addEventListener('click',e=>{
  pickLanguage(button.dataset.set)
 });
 
-hookShafts();Sky.reset();refresh(true);setModal('intro');requestAnimationFrame(tick);
+hookShafts();Sky.reset();refresh(true);Deck.install();setModal('intro');requestAnimationFrame(tick);
 window.__tensorGameDebug={data,getMine:()=>mine?{id:mine.id,step:mine.floor,phase:mine.phase,x:mine.x,y:mine.y,camera:mine.camera}:null,core:C,getState:()=>JSON.parse(JSON.stringify(s)),getLevel:()=>L,getPlayer:()=>({...p}),modal:()=>modal};
 })();
 
